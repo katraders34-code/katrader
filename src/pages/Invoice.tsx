@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus, Trash2, TriangleAlert, UserPlus, X } from 'lucide-react'
-import { addTxn, CASH_ID, db, isOrder, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
+import { addTxn, CASH_ID, db, discountFor, isOrder, netRate, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
 import { AccountSelect, PartyForm } from '../forms'
 import { useT, type Key } from '../i18n'
 import { money, num, today } from '../lib'
@@ -75,13 +75,46 @@ export default function Invoice({ type }: { type: BillType }) {
   const profit = total - lineCost(lines)
   const overLimit = sale && party && party.creditLimit > 0 && newBalance > party.creditLimit
 
+  /** Supplier wali line: company rate (TP) par distributor ki discount */
+  const supplierLine = (it: Item, p: Party | undefined): Line => {
+    const mrp = it.mrp ?? 0
+    const disc = discountFor(p, it.brand)
+    return { itemId: it.id, name: it.name, qty: 1, rate: mrp && disc ? netRate(mrp, disc) : it.purchasePrice, cost: it.purchasePrice, mrp, disc }
+  }
   const addItem = (it: Item) =>
     setLines(ls => {
       const i = ls.findIndex(l => l.itemId === it.id)
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l))
-      return [...ls, { itemId: it.id, name: it.name, qty: 1, rate: cust ? it.salePrice : it.purchasePrice, cost: it.purchasePrice }]
+      return [...ls, cust ? { itemId: it.id, name: it.name, qty: 1, rate: it.salePrice, cost: it.purchasePrice } : supplierLine(it, party)]
     })
   const patch = (i: number, p: Partial<Line>) => setLines(ls => ls.map((l, j) => (j === i ? { ...l, ...p } : l)))
+  // Distributor badla to us ki discount ke hisaab se rate dobara lagao
+  const pickParty = (p: Party) => {
+    setPartyId(p.id)
+    if (cust) return
+    setLines(ls => ls.map(l => {
+      const it = byId.get(l.itemId)
+      if (!it || !l.mrp) return l
+      const disc = discountFor(p, it.brand)
+      return { ...l, disc, rate: disc ? netRate(l.mrp, disc) : l.rate }
+    }))
+  }
+  const setMrp = (i: number, l: Line, mrp: number) => patch(i, { mrp, rate: l.disc ? netRate(mrp, l.disc) : l.rate })
+  const setDisc = (i: number, l: Line, d: number) => { const disc = Math.min(100, Math.max(0, d)); patch(i, { disc, rate: l.mrp ? netRate(l.mrp, disc) : l.rate }) }
+  const setRate = (i: number, l: Line, rate: number) =>
+    patch(i, { rate, ...(!cust && l.mrp ? { disc: Math.round((1 - rate / l.mrp) * 10000) / 100 } : {}) })
+  /** Kisi doosre distributor ki is company par zyada discount */
+  const suppliers = useMemo(() => parties.filter(p => p.type === 'supplier' && p.discounts && Object.keys(p.discounts).length), [parties])
+  const betterAt = (it: Item | undefined, cur: number) => {
+    if (cust || !it) return undefined
+    let best: { p: Party; d: number } | undefined
+    for (const p of suppliers) {
+      if (p.id === partyId) continue
+      const d = discountFor(p, it.brand)
+      if (d > cur && (!best || d > best.d)) best = { p, d }
+    }
+    return best
+  }
 
   const save = async () => {
     setSaving(true)
@@ -115,7 +148,7 @@ export default function Invoice({ type }: { type: BillType }) {
                 ) : (
                   <div className="flex gap-2">
                     <div className="flex-1">
-                      <Picker options={partyOptions} onPick={(p: Party) => setPartyId(p.id)} placeholder={t('searchParty')}
+                      <Picker options={partyOptions} onPick={pickParty} placeholder={t('searchParty')}
                         render={p => (
                           <span className="flex items-center justify-between gap-2">
                             <span className="truncate">{p.name}</span>
@@ -150,6 +183,7 @@ export default function Invoice({ type }: { type: BillType }) {
                   const it = byId.get(l.itemId)
                   const short = stockOut && it && l.qty > it.stock
                   const loss = sale && l.rate < l.cost
+                  const better = betterAt(it, l.disc ?? 0)
                   return (
                     <div key={l.itemId} className="px-4 py-3">
                       <div className="flex items-start justify-between gap-2">
@@ -159,6 +193,8 @@ export default function Invoice({ type }: { type: BillType }) {
                             {it && <Badge tone={short ? 'red' : 'slate'}>{t('stock')}: {num(it.stock)}</Badge>}
                             {cust && <Badge>{t('cost')}: {num(l.cost)}</Badge>}
                             {loss && <Badge tone="red">{t('belowCost')}</Badge>}
+                            {!cust && !!l.disc && <Badge tone="green">{l.disc}% {t('discApplied')}</Badge>}
+                            {better && <Badge tone="amber">{t('betterRate')}: {better.p.name} {better.d}%</Badge>}
                           </div>
                         </div>
                         <button type="button" aria-label={t('remove')} onClick={() => setLines(ls => ls.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="size-4" /></button>
@@ -171,10 +207,21 @@ export default function Invoice({ type }: { type: BillType }) {
                         </div>
                         <span className="text-slate-400">×</span>
                         <div className="w-28 shrink-0">
-                          <input aria-label={t('rate')} className={`${inputCls} num font-semibold ${loss ? 'border-rose-300 bg-rose-50' : ''}`} type="number" value={l.rate || ''} onFocus={e => e.target.select()} onChange={e => patch(i, { rate: Number(e.target.value) || 0 })} />
+                          <input aria-label={t('rate')} className={`${inputCls} num font-semibold ${loss ? 'border-rose-300 bg-rose-50' : ''}`} type="number" value={l.rate || ''} onFocus={e => e.target.select()} onChange={e => setRate(i, l, Number(e.target.value) || 0)} />
                         </div>
                         <div className="num ml-auto whitespace-nowrap text-sm font-extrabold">{money(l.qty * l.rate)}</div>
                       </div>
+                      {!cust && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                          <label className="flex items-center gap-1.5">{t('companyRate')}
+                            <span className="w-24"><input aria-label={t('companyRate')} className={inputCls + ' num py-1.5 text-xs'} type="number" value={l.mrp || ''} placeholder="0" onFocus={e => e.target.select()} onChange={e => setMrp(i, l, Math.max(0, Number(e.target.value) || 0))} /></span>
+                          </label>
+                          <span>−</span>
+                          <label className="flex items-center gap-1.5">
+                            <span className="w-16"><input aria-label={t('discPct')} className={inputCls + ' num py-1.5 text-xs'} type="number" min={0} max={100} value={l.disc || ''} placeholder="0" onFocus={e => e.target.select()} onChange={e => setDisc(i, l, Number(e.target.value) || 0)} /></span>%
+                          </label>
+                        </div>
+                      )}
                     </div>
                   )
                 })}

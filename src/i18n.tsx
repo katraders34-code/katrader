@@ -315,6 +315,18 @@ const D = {
   restoreDone: ['Backup restored', 'Backup wapas aa gaya'],
   restoreFailed: ['This file is not a valid backup', 'Yeh file sahi backup nahi hai'],
   resetDone: ['Data reset to the Excel reports', 'Data Excel reports par reset ho gaya'],
+  edit: ['Edit', 'Edit'],
+  companyRate:['Company rate (TP)', 'Company rate (TP)'],
+  discPct: ['Disc %', 'Discount %'],
+  company: ['Company', 'Company'],
+  companyDiscounts: ['Company Discounts', 'Company ki Discount'],
+  companyDiscountsSub: ['Discount this distributor gives on each company. It is applied automatically in purchase.', 'Ye distributor har company par kitni discount deta hai. Purchase mein ye khud lag jayegi.'],
+  allOtherCompanies: ['All other companies', 'Baqi sab companies'],
+  addCompany: ['Add company', 'Company add karein'],
+  noDiscounts: ['No discount set yet', 'Abhi koi discount set nahi'],
+  betterRate: ['Better at', 'Behtar discount'],
+  discApplied: ['discount applied', 'discount lagi'],
+  compareDistributors: ['Distributor comparison', 'Distributors ka muqabla'],
 } satisfies Record<string, [string, string]>
 
 export type Key = keyof typeof D

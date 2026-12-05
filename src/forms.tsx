@@ -72,12 +72,12 @@ export function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }
   const t = useT()
   const [f, setF] = useState({
     name: item?.name ?? '', brand: item?.brand ?? '', salePrice: String(item?.salePrice ?? ''), purchasePrice: String(item?.purchasePrice ?? ''),
-    stock: String(item?.stock ?? ''), minStock: String(item?.minStock ?? 3), expiry: item?.expiry ?? '',
+    stock: String(item?.stock ?? ''), minStock: String(item?.minStock ?? 3), expiry: item?.expiry ?? '', mrp: String(item?.mrp || ''),
   })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
   const save = async () => {
     const row = { name: f.name.trim(), brand: f.brand.trim() || 'Other', salePrice: n(f.salePrice), purchasePrice: n(f.purchasePrice),
-      stock: n(f.stock), minStock: n(f.minStock), expiry: f.expiry, updatedAt: Date.now() }
+      stock: n(f.stock), minStock: n(f.minStock), expiry: f.expiry, mrp: n(f.mrp), updatedAt: Date.now() }
     if (item) await db.items.update(item.id, row)
     else await db.items.add({ ...row, id: uid() })
     toast(t('saved'))
@@ -91,6 +91,7 @@ export function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('brand')}><input className={inputCls} value={f.brand} onChange={set('brand')} /></Field>
           <Field label={t('expiry')}><input className={inputCls} type="date" value={f.expiry} onChange={set('expiry')} /></Field>
+          <Field label={t('companyRate')}><input className={inputCls} type="number" value={f.mrp} onChange={set('mrp')} placeholder="0" /></Field>
           <Field label={t('purchasePrice')}><input className={inputCls} type="number" value={f.purchasePrice} onChange={set('purchasePrice')} /></Field>
           <Field label={t('salePrice')}><input className={inputCls} type="number" value={f.salePrice} onChange={set('salePrice')} /></Field>
           <Field label={t('stockQty')}><input className={inputCls} type="number" value={f.stock} onChange={set('stock')} /></Field>
@@ -255,6 +256,48 @@ export function TransferForm({ onClose }: { onClose: () => void }) {
           <Btn className="w-full" disabled={n(amount) <= 0 || !toId} onClick={save}>{t('save')}</Btn>
         </div>
       )}
+    </Modal>
+  )
+}
+
+/** Distributor ki har company par discount % (supplier settings) */
+export function DiscountForm({ party, onClose }: { party: Party; onClose: () => void }) {
+  const t = useT()
+  const brands = useLiveQuery(async () => [...new Set((await db.items.toArray()).map(i => i.brand))].sort()) ?? []
+  const init = Object.entries(party.discounts ?? {}).filter(([k]) => k !== '*').map(([company, pct]) => ({ company, pct: String(pct) }))
+  const [rows, setRows] = useState(init.length ? init : [{ company: '', pct: '' }])
+  const [rest, setRest] = useState(String(party.discounts?.['*'] || ''))
+  const patch = (i: number, p: Partial<(typeof rows)[number]>) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, ...p } : r)))
+  const save = async () => {
+    const discounts: Record<string, number> = {}
+    for (const r of rows) if (r.company.trim() && n(r.pct) > 0) discounts[r.company.trim()] = n(r.pct)
+    if (n(rest) > 0) discounts['*'] = n(rest)
+    await db.parties.update(party.id, { discounts, updatedAt: Date.now() })
+    toast(t('saved'))
+    onClose()
+  }
+  return (
+    <Modal title={`${t('companyDiscounts')} · ${party.name}`} onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-xs text-slate-500">{t('companyDiscountsSub')}</p>
+        <datalist id="brand-list">{brands.map(b => <option key={b} value={b} />)}</datalist>
+        {rows.map((r, i) => (
+          <div key={i} className="flex items-end gap-2">
+            <div className="flex-1"><Field label={i === 0 ? t('company') : ''}>
+              <input className={inputCls} list="brand-list" value={r.company} onChange={e => patch(i, { company: e.target.value })} placeholder="Jen Pharma" />
+            </Field></div>
+            <div className="w-24"><Field label={i === 0 ? t('discPct') : ''}>
+              <input className={inputCls + ' num text-right'} type="number" value={r.pct} onChange={e => patch(i, { pct: e.target.value })} placeholder="0" />
+            </Field></div>
+            <button type="button" aria-label={t('remove')} onClick={() => setRows(rs => rs.filter((_, j) => j !== i))} className="mb-1 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600">✕</button>
+          </div>
+        ))}
+        <Btn variant="soft" className="w-full" onClick={() => setRows(rs => [...rs, { company: '', pct: '' }])}>+ {t('addCompany')}</Btn>
+        <Field label={t('allOtherCompanies')}>
+          <input className={inputCls + ' num'} type="number" value={rest} onChange={e => setRest(e.target.value)} placeholder="0 %" />
+        </Field>
+        <Btn className="w-full" onClick={save}>{t('save')}</Btn>
+      </div>
     </Modal>
   )
 }

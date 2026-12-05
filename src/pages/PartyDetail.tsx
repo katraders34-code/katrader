@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, MapPin, MessageCircle, Pencil, Phone, Printer, ShoppingCart, Truck, Undo2 } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, MapPin, MessageCircle, Pencil, Percent, Phone, Printer, ShoppingCart, Truck, Undo2 } from 'lucide-react'
 import { balanceEffect, db } from '../db'
-import { PartyForm, PaymentForm } from '../forms'
+import { DiscountForm, PartyForm, PaymentForm } from '../forms'
 import { useT } from '../i18n'
 import { BUSINESS, fmtDate, money, num, waLink } from '../lib'
 import { Badge, Btn, Card } from '../ui'
@@ -16,7 +16,7 @@ export default function PartyDetail() {
   const nav = useNavigate()
   const party = useLiveQuery(() => db.parties.get(id), [id])
   const txns = useLiveQuery(() => db.txns.where('partyId').equals(id).toArray(), [id]) ?? []
-  const [modal, setModal] = useState<'edit' | 'in' | 'out' | null>(null)
+  const [modal, setModal] = useState<'edit' | 'in' | 'out' | 'disc' | null>(null)
   if (!party) return null
 
   // General ledger: debit = party ka lena barha, credit = kam hua
@@ -89,6 +89,28 @@ export default function PartyDetail() {
         </div>
       </Card>
 
+      {supplier && (
+        <Card className="no-print p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-sm font-bold"><Percent className="size-4 text-brand-600" />{t('companyDiscounts')}</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{t('companyDiscountsSub')}</p>
+            </div>
+            <Btn variant="soft" onClick={() => setModal('disc')}><Pencil className="size-4" />{t('edit')}</Btn>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {Object.keys(party.discounts ?? {}).length === 0
+              ? <span className="text-sm text-slate-400">{t('noDiscounts')}</span>
+              : Object.entries(party.discounts!).sort(([a], [b]) => (a === '*' ? 1 : b === '*' ? -1 : a.localeCompare(b))).map(([c, pct]) => (
+                <span key={c} className="inline-flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-1.5 text-sm">
+                  <span className="font-medium text-slate-700">{c === '*' ? t('allOtherCompanies') : c}</span>
+                  <b className="num text-brand-700">{pct}%</b>
+                </span>
+              ))}
+          </div>
+        </Card>
+      )}
+
       <Card className="overflow-hidden">
         <h2 className="border-b border-slate-100 px-4 py-3 text-sm font-bold">{t('ledger')}</h2>
         <div className="overflow-x-auto">
@@ -137,6 +159,7 @@ export default function PartyDetail() {
       </Card>
 
       {modal === 'edit' && <PartyForm party={party} onClose={() => setModal(null)} />}
+      {modal === 'disc' && <DiscountForm party={party} onClose={() => setModal(null)} />}
       {modal === 'in' && <PaymentForm mode="payment_in" party={party} onClose={() => setModal(null)} />}
       {modal === 'out' && <PaymentForm mode="payment_out" party={party} onClose={() => setModal(null)} />}
     </div>

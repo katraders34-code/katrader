@@ -13,6 +13,8 @@ export interface Party {
   balance: number
   opening: number
   internal?: boolean
+  /** Sirf supplier/distributor: company (brand) -> discount %. '*' = baqi sab companies */
+  discounts?: Record<string, number>
   updatedAt: number
 }
 
@@ -22,6 +24,8 @@ export interface Item {
   brand: string
   salePrice: number
   purchasePrice: number
+  /** Company ka rate (TP/list price), jis par distributor discount deta hai */
+  mrp?: number
   stock: number
   minStock: number
   expiry: string
@@ -37,7 +41,16 @@ export interface Account {
   updatedAt: number
 }
 
-export interface Line { itemId: string; name: string; qty: number; rate: number; cost: number }
+export interface Line {
+  itemId: string; name: string; qty: number; rate: number; cost: number
+  /** Purchase: company rate (TP) aur us par discount %; rate = mrp - disc% */
+  mrp?: number; disc?: number
+}
+
+/** Distributor is company par kitni discount deta hai */
+export const discountFor = (p: Party | undefined, brand: string) =>
+  p?.discounts?.[brand] ?? p?.discounts?.['*'] ?? 0
+export const netRate = (mrp: number, disc: number) => Math.round(mrp * (1 - disc / 100) * 100) / 100
 export type TxnType =
   | 'sale' | 'purchase' | 'sale_return' | 'purchase_return'
   | 'payment_in' | 'payment_out' | 'expense' | 'transfer'
@@ -161,7 +174,10 @@ async function applyEffects(t: Txn, sign: 1 | -1) {
       const it = await db.items.get(l.itemId)
       if (!it) continue
       const patch: Partial<Item> = { stock: it.stock + dir * l.qty, updatedAt: Date.now() }
-      if (t.type === 'purchase' && sign === 1) patch.purchasePrice = l.rate
+      if (t.type === 'purchase' && sign === 1) {
+        patch.purchasePrice = l.rate
+        if (l.mrp) patch.mrp = l.mrp
+      }
       await db.items.update(it.id, patch)
     }
   }

@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDownLeft, ArrowUpRight, Boxes, ChevronRight, HandCoins, ShoppingCart, TrendingUp, TriangleAlert, Truck, Wallet } from 'lucide-react'
-import { belowCost, db, itemStatus, saleProfit } from '../db'
+import { belowCost, cashDir, db, itemStatus, profitOf, salesSign } from '../db'
 import { ExpenseForm, PaymentForm } from '../forms'
-import { useT } from '../i18n'
+import { txnTitle, useT } from '../i18n'
 import { fmtDate, money, today } from '../lib'
 import { Card, Empty } from '../ui'
 
@@ -53,10 +53,13 @@ export default function Dashboard() {
   const payable = -creditors.reduce((s, p) => s + p.balance, 0)
   const stockValue = items.reduce((s, i) => s + Math.max(i.stock, 0) * i.purchasePrice, 0)
   const day = today()
-  const todaySales = txns.filter(x => x.type === 'sale' && x.date === day)
-  const monthSales = txns.filter(x => x.type === 'sale' && x.date.slice(0, 7) === day.slice(0, 7))
+  const accounts = useLiveQuery(() => db.accounts.toArray()) ?? []
+  const cash = accounts.reduce((s, a) => s + a.opening, 0) + txns.reduce((s, x) => s + (x.type === 'transfer' ? 0 : cashDir(x.type) * x.paid), 0)
+  const todaySale = txns.filter(x => x.date === day).reduce((s, x) => s + salesSign(x) * x.total, 0)
+  const todayProfit = txns.filter(x => x.date === day).reduce((s, x) => s + profitOf(x), 0)
+  const monthSales = txns.filter(x => x.date.slice(0, 7) === day.slice(0, 7))
   const monthExp = txns.filter(x => x.type === 'expense' && x.date.slice(0, 7) === day.slice(0, 7)).reduce((s, x) => s + x.total, 0)
-  const monthProfit = monthSales.reduce((s, x) => s + saleProfit(x), 0) - monthExp
+  const monthProfit = monthSales.reduce((s, x) => s + profitOf(x), 0) - monthExp
 
   const soon = new Date(); soon.setMonth(soon.getMonth() + 6)
   const alerts = [
@@ -90,11 +93,13 @@ export default function Dashboard() {
         })}
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label={t('totalReceivable')} value={money(receivable)} sub={`${debtors.length} ${t('parties')}`} icon={HandCoins} tone="bg-emerald-50 text-emerald-600" />
         <Stat label={t('totalPayable')} value={money(payable)} sub={`${creditors.length} ${t('suppliers')}`} icon={ArrowUpRight} tone="bg-rose-50 text-rose-600" />
         <Stat label={t('stockValue')} value={money(stockValue)} sub={`${items.filter(i => i.stock > 0).length} ${t('itemsInStock')}`} icon={Boxes} tone="bg-brand-50 text-brand-600" />
-        <Stat label={t('todaySale')} value={money(todaySales.reduce((s, x) => s + x.total, 0))} sub={`${t('monthProfit')}: ${money(monthProfit)}`} icon={TrendingUp} tone="bg-violet-50 text-violet-600" />
+        <Stat label={t('cashBank')} value={money(cash)} sub={`${accounts.length} ${t('accounts')}`} icon={Wallet} tone="bg-amber-50 text-amber-600" />
+        <Stat label={t('todaySale')} value={money(todaySale)} sub={`${t('todayProfit')}: ${money(todayProfit)}`} icon={ShoppingCart} tone="bg-sky-50 text-sky-600" />
+        <Stat label={t('monthProfit')} value={money(monthProfit)} sub={t('afterExpenses')} icon={TrendingUp} tone="bg-violet-50 text-violet-600" />
       </div>
 
       <Card className="p-4">
@@ -135,7 +140,7 @@ export default function Dashboard() {
             {txns.slice(0, 6).map(x => (
               <Link key={x.id} to={`/txn/${x.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-slate-50">
                 <div className="min-w-0">
-                  <div className="truncate font-semibold">{x.partyName ?? t(`cat_${x.category ?? 'other'}` as 'cat_other')}</div>
+                  <div className="truncate font-semibold">{txnTitle(t, x)}</div>
                   <div className="text-xs text-slate-500">{t(x.type)} · {x.no} · {fmtDate(x.date)}</div>
                 </div>
                 <div className="num shrink-0 font-bold">{money(x.total)}</div>

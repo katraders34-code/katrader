@@ -1,19 +1,20 @@
 import { useState } from 'react'
-import { addTxn, db, type Item, type Method, type Party } from './db'
-import { useT } from './i18n'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { addTxn, CASH_ID, db, type Account, type Item, type Party } from './db'
+import { catLabel, useT } from './i18n'
 import { money, today, uid } from './lib'
 import { Btn, Field, inputCls, Modal, Picker } from './ui'
 
 const n = (s: string) => Number(s) || 0
 
-export function MethodSelect({ value, onChange }: { value: Method; onChange: (m: Method) => void }) {
-  const t = useT()
+export const useAccounts = () => useLiveQuery(() => db.accounts.toArray()) ?? []
+
+/** Cash in hand ya bank account chunne ke liye */
+export function AccountSelect({ value, onChange, exclude }: { value: string; onChange: (id: string) => void; exclude?: string }) {
+  const accounts = useAccounts()
   return (
-    <select className={inputCls} value={value} onChange={e => onChange(e.target.value as Method)}>
-      <option value="cash">{t('cash')}</option>
-      <option value="bank">{t('bank')}</option>
-      <option value="wallet">{t('wallet')}</option>
-      <option value="cheque">{t('cheque')}</option>
+    <select className={inputCls} value={value} onChange={e => onChange(e.target.value)}>
+      {accounts.filter(a => a.id !== exclude).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
     </select>
   )
 }
@@ -107,10 +108,10 @@ export function PaymentForm({ mode, party, parties, onClose }:
   const [sel, setSel] = useState<Party | undefined>(party)
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today())
-  const [method, setMethod] = useState<Method>('cash')
+  const [accountId, setAccountId] = useState(CASH_ID)
   const [note, setNote] = useState('')
   const save = async () => {
-    await addTxn({ type: mode, partyId: sel!.id, date, total: n(amount), paid: n(amount), discount: 0, method, note })
+    await addTxn({ type: mode, partyId: sel!.id, date, total: n(amount), paid: n(amount), discount: 0, accountId, note })
     onClose()
   }
   const due = sel ? (mode === 'payment_in' ? sel.balance : -sel.balance) : 0
@@ -135,7 +136,7 @@ export function PaymentForm({ mode, party, parties, onClose }:
         {due > 0 && <button type="button" className="text-xs font-semibold text-brand-600" onClick={() => setAmount(String(due))}>{t('fullAmount')}: {money(due)}</button>}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('date')}><input className={inputCls} type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
-          <Field label={t('method')}><MethodSelect value={method} onChange={setMethod} /></Field>
+          <Field label={mode === 'payment_in' ? t('depositTo') : t('paidFrom')}><AccountSelect value={accountId} onChange={setAccountId} /></Field>
         </div>
         <Field label={t('note')}><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} /></Field>
         <Btn className="w-full" variant={mode === 'payment_in' ? 'success' : 'primary'} disabled={!sel || n(amount) <= 0} onClick={save}>{t('save')}</Btn>
@@ -144,17 +145,22 @@ export function PaymentForm({ mode, party, parties, onClose }:
   )
 }
 
-export const EXPENSE_CATS = ['rent', 'salary', 'transport', 'bills', 'packing', 'zakat', 'home', 'other'] as const
+export const EXPENSE_CATS = ['rent', 'salary', 'transport', 'bills', 'packing', 'food', 'mobile', 'repair', 'commission', 'bank', 'zakat', 'home', 'other']
 
 export function ExpenseForm({ onClose }: { onClose: () => void }) {
   const t = useT()
-  const [cat, setCat] = useState<string>('rent')
+  // Pehle se istemal hui apni categories bhi list mein aayengi
+  const used = useLiveQuery(async () => [...new Set((await db.txns.where('type').equals('expense').toArray()).map(x => x.category ?? 'other'))]) ?? []
+  const custom = used.filter(c => !EXPENSE_CATS.includes(c))
+  const [cat, setCat] = useState('rent')
+  const [newCat, setNewCat] = useState('')
   const [amount, setAmount] = useState('')
   const [date, setDate] = useState(today())
-  const [method, setMethod] = useState<Method>('cash')
+  const [accountId, setAccountId] = useState(CASH_ID)
   const [note, setNote] = useState('')
+  const category = cat === '__new' ? newCat.trim() : cat
   const save = async () => {
-    await addTxn({ type: 'expense', category: cat, date, total: n(amount), paid: n(amount), discount: 0, method, note })
+    await addTxn({ type: 'expense', category, date, total: n(amount), paid: n(amount), discount: 0, accountId, note })
     onClose()
   }
   return (
@@ -162,19 +168,86 @@ export function ExpenseForm({ onClose }: { onClose: () => void }) {
       <div className="space-y-3">
         <Field label={t('category')}>
           <select className={inputCls} value={cat} onChange={e => setCat(e.target.value)}>
-            {EXPENSE_CATS.map(c => <option key={c} value={c}>{t(`cat_${c}`)}</option>)}
+            {[...EXPENSE_CATS, ...custom].map(c => <option key={c} value={c}>{catLabel(t, c)}</option>)}
+            <option value="__new">+ {t('newCategory')}</option>
           </select>
         </Field>
+        {cat === '__new' && <Field label={t('newCategory')}><input className={inputCls} value={newCat} onChange={e => setNewCat(e.target.value)} autoFocus /></Field>}
         <Field label={t('amount')}>
-          <input className={inputCls + ' text-lg font-bold'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" autoFocus />
+          <input className={inputCls + ' text-lg font-bold'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('date')}><input className={inputCls} type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
-          <Field label={t('method')}><MethodSelect value={method} onChange={setMethod} /></Field>
+          <Field label={t('paidFrom')}><AccountSelect value={accountId} onChange={setAccountId} /></Field>
         </div>
         <Field label={t('note')}><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} /></Field>
-        <Btn className="w-full" disabled={n(amount) <= 0} onClick={save}>{t('save')}</Btn>
+        <Btn className="w-full" disabled={n(amount) <= 0 || !category} onClick={save}>{t('save')}</Btn>
       </div>
+    </Modal>
+  )
+}
+
+export function AccountForm({ account, onClose }: { account?: Account; onClose: () => void }) {
+  const t = useT()
+  const [name, setName] = useState(account?.name ?? '')
+  const [kind, setKind] = useState<Account['kind']>(account?.kind ?? 'bank')
+  const [opening, setOpening] = useState(String(account?.opening || ''))
+  const save = async () => {
+    const row = { name: name.trim(), kind, opening: n(opening), updatedAt: Date.now() }
+    if (account) await db.accounts.update(account.id, row)
+    else await db.accounts.add({ ...row, id: uid() })
+    onClose()
+  }
+  return (
+    <Modal title={account ? t('editAccount') : t('addAccount')} onClose={onClose}>
+      <div className="space-y-3">
+        <Field label={t('accountName')}><input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder="Meezan Bank" autoFocus /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('type')}>
+            <select className={inputCls} value={kind} onChange={e => setKind(e.target.value as Account['kind'])}>
+              <option value="cash">{t('kind_cash')}</option>
+              <option value="bank">{t('kind_bank')}</option>
+              <option value="wallet">{t('kind_wallet')}</option>
+            </select>
+          </Field>
+          <Field label={t('openingBalance')}><input className={inputCls} type="number" value={opening} onChange={e => setOpening(e.target.value)} placeholder="0" /></Field>
+        </div>
+        <Btn className="w-full" disabled={!name.trim()} onClick={save}>{t('save')}</Btn>
+      </div>
+    </Modal>
+  )
+}
+
+/** Cash bank mein jama karna ya bank se nikalna */
+export function TransferForm({ onClose }: { onClose: () => void }) {
+  const t = useT()
+  const accounts = useAccounts()
+  const [from, setFrom] = useState(CASH_ID)
+  const [to, setTo] = useState('')
+  const [amount, setAmount] = useState('')
+  const [date, setDate] = useState(today())
+  const [note, setNote] = useState('')
+  const toId = to && to !== from ? to : accounts.find(a => a.id !== from)?.id ?? ''
+  const save = async () => {
+    await addTxn({ type: 'transfer', accountId: from, toAccountId: toId, date, total: n(amount), paid: n(amount), discount: 0, note })
+    onClose()
+  }
+  return (
+    <Modal title={t('transfer')} onClose={onClose}>
+      {accounts.length < 2 ? <p className="text-sm text-slate-600">{t('needTwoAccounts')}</p> : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={t('from')}><AccountSelect value={from} onChange={setFrom} /></Field>
+            <Field label={t('to')}><AccountSelect value={toId} onChange={setTo} exclude={from} /></Field>
+          </div>
+          <Field label={t('amount')}>
+            <input className={inputCls + ' text-lg font-bold'} type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0" autoFocus />
+          </Field>
+          <Field label={t('date')}><input className={inputCls} type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label={t('note')}><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} /></Field>
+          <Btn className="w-full" disabled={n(amount) <= 0 || !toId} onClick={save}>{t('save')}</Btn>
+        </div>
+      )}
     </Modal>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
-import { ChartColumn, Languages, LayoutDashboard, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Truck, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
+import { ChartColumn, Landmark, Languages, PackageMinus, Undo2, LayoutDashboard, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Truck, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
 import { useLang, useT, type Key } from './i18n'
 import Dashboard from './pages/Dashboard'
 import Invoice from './pages/Invoice'
@@ -10,6 +10,7 @@ import Items from './pages/Items'
 import Transactions from './pages/Transactions'
 import TxnView from './pages/TxnView'
 import Expenses from './pages/Expenses'
+import Cash from './pages/Cash'
 import Reports from './pages/Reports'
 import Settings from './pages/Settings'
 
@@ -17,8 +18,11 @@ const NAV: { to: string; icon: typeof Users; key: Key }[] = [
   { to: '/', icon: LayoutDashboard, key: 'dashboard' },
   { to: '/sale', icon: ShoppingCart, key: 'newSale' },
   { to: '/purchase', icon: Truck, key: 'newPurchase' },
+  { to: '/sale-return', icon: Undo2, key: 'sale_return' },
+  { to: '/purchase-return', icon: PackageMinus, key: 'purchase_return' },
   { to: '/parties', icon: Users, key: 'parties' },
   { to: '/items', icon: Package, key: 'stock' },
+  { to: '/cash', icon: Landmark, key: 'cashBank' },
   { to: '/transactions', icon: Receipt, key: 'transactions' },
   { to: '/expenses', icon: Wallet, key: 'expenses' },
   { to: '/reports', icon: ChartColumn, key: 'reports' },
@@ -101,7 +105,7 @@ export default function App() {
               to={n.to}
               end={n.to === '/'}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
+                `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
             >
               <n.icon className="size-[18px]" />
               {t(n.key)}
@@ -124,6 +128,9 @@ export default function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/sale" element={<Invoice key="sale" type="sale" />} />
           <Route path="/purchase" element={<Invoice key="purchase" type="purchase" />} />
+          <Route path="/sale-return" element={<Invoice key="sale_return" type="sale_return" />} />
+          <Route path="/purchase-return" element={<Invoice key="purchase_return" type="purchase_return" />} />
+          <Route path="/cash" element={<Cash />} />
           <Route path="/parties" element={<Parties />} />
           <Route path="/parties/:id" element={<PartyDetail />} />
           <Route path="/items" element={<Items />} />

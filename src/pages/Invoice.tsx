@@ -2,17 +2,32 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus, Trash2, TriangleAlert, UserPlus, X } from 'lucide-react'
-import { addTxn, db, lineCost, lineTotal, type Item, type Line, type Method, type Party } from '../db'
-import { MethodSelect, PartyForm } from '../forms'
-import { useT } from '../i18n'
+import { addTxn, CASH_ID, db, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
+import { AccountSelect, PartyForm } from '../forms'
+import { useT, type Key } from '../i18n'
 import { money, num, today } from '../lib'
 import { Badge, Btn, Card, Empty, Field, inputCls, PageHead, Picker } from '../ui'
 
-export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
+type BillType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return'
+const TEXT: Record<BillType, { title: Key; sub: Key; paid: Key; save: Key }> = {
+  sale: { title: 'newSale', sub: 'saleSub', paid: 'received', save: 'saveSale' },
+  purchase: { title: 'newPurchase', sub: 'purchaseSub', paid: 'paidNow', save: 'savePurchase' },
+  sale_return: { title: 'sale_return', sub: 'saleReturnSub', paid: 'refundedNow', save: 'saveReturn' },
+  purchase_return: { title: 'purchase_return', sub: 'purchaseReturnSub', paid: 'receivedBack', save: 'saveReturn' },
+}
+
+export default function Invoice({ type }: { type: BillType }) {
   const t = useT()
   const nav = useNavigate()
   const [params] = useSearchParams()
   const sale = type === 'sale'
+  /** Customer wali side (sale, sale return): sale rate lagta hai */
+  const cust = type === 'sale' || type === 'sale_return'
+  /** Maal dukaan se bahar ja raha hai */
+  const stockOut = type === 'sale' || type === 'purchase_return'
+  /** Party ka lena barhta hai (+1) ya kam hota hai (-1) */
+  const balSign = type === 'sale' || type === 'purchase_return' ? 1 : -1
+  const text = TEXT[type]
   const parties = useLiveQuery(async () => (await db.parties.toArray()).sort((a, b) => a.name.localeCompare(b.name))) ?? []
   const items = useLiveQuery(async () => (await db.items.toArray()).sort((a, b) => a.name.localeCompare(b.name))) ?? []
 
@@ -21,7 +36,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
   const [lines, setLines] = useState<Line[]>([])
   const [discount, setDiscount] = useState('')
   const [paid, setPaid] = useState('')
-  const [method, setMethod] = useState<Method>('cash')
+  const [accountId, setAccountId] = useState(CASH_ID)
   const [note, setNote] = useState('')
   const [addParty, setAddParty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -30,8 +45,8 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
   const byId = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
   // Sale mein customers pehle, purchase mein suppliers pehle
   const partyOptions = useMemo(
-    () => [...parties].sort((a, b) => Number(a.type !== (sale ? 'customer' : 'supplier')) - Number(b.type !== (sale ? 'customer' : 'supplier'))),
-    [parties, sale],
+    () => [...parties].sort((a, b) => Number(a.type !== (cust ? 'customer' : 'supplier')) - Number(b.type !== (cust ? 'customer' : 'supplier'))),
+    [parties, cust],
   )
 
   const sub = lineTotal(lines)
@@ -39,7 +54,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
   const total = sub - disc
   const paidAmt = Math.min(Number(paid) || 0, total)
   const due = total - paidAmt
-  const newBalance = (party?.balance ?? 0) + (sale ? due : -due)
+  const newBalance = (party?.balance ?? 0) + balSign * due
   const profit = total - lineCost(lines)
   const overLimit = sale && party && party.creditLimit > 0 && newBalance > party.creditLimit
 
@@ -47,27 +62,27 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
     setLines(ls => {
       const i = ls.findIndex(l => l.itemId === it.id)
       if (i >= 0) return ls.map((l, j) => (j === i ? { ...l, qty: l.qty + 1 } : l))
-      return [...ls, { itemId: it.id, name: it.name, qty: 1, rate: sale ? it.salePrice : it.purchasePrice, cost: it.purchasePrice }]
+      return [...ls, { itemId: it.id, name: it.name, qty: 1, rate: cust ? it.salePrice : it.purchasePrice, cost: it.purchasePrice }]
     })
   const patch = (i: number, p: Partial<Line>) => setLines(ls => ls.map((l, j) => (j === i ? { ...l, ...p } : l)))
 
   const save = async () => {
     setSaving(true)
     const id = await addTxn({
-      type, partyId, date, discount: disc, total, paid: paidAmt, method, note,
-      lines: lines.filter(l => l.qty > 0).map(l => (sale ? l : { ...l, cost: l.rate })),
+      type, partyId, date, discount: disc, total, paid: paidAmt, accountId, note,
+      lines: lines.filter(l => l.qty > 0).map(l => (cust ? l : { ...l, cost: l.rate })),
     })
     nav(`/txn/${id}?new=1`)
   }
 
   return (
     <div>
-      <PageHead title={sale ? t('newSale') : t('newPurchase')} sub={sale ? t('saleSub') : t('purchaseSub')} />
+      <PageHead title={t(text.title)} sub={t(text.sub)} />
       <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="space-y-4">
           <Card className="p-4">
             <div className="grid gap-3 sm:grid-cols-[1fr_170px]">
-              <Field label={sale ? t('customer') : t('supplier')}>
+              <Field label={cust ? t('customer') : t('supplier')}>
                 {party ? (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2">
                     <div className="min-w-0">
@@ -104,7 +119,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
                   <span className="flex items-center justify-between gap-3">
                     <span className="min-w-0"><span className="block truncate font-medium">{i.name}</span><span className="text-xs text-slate-500">{i.brand}</span></span>
                     <span className="shrink-0 text-right">
-                      <span className="num block text-sm font-bold">{money(sale ? i.salePrice : i.purchasePrice)}</span>
+                      <span className="num block text-sm font-bold">{money(cust ? i.salePrice : i.purchasePrice)}</span>
                       <span className={`text-xs ${i.stock <= 0 ? 'text-rose-600' : 'text-slate-500'}`}>{t('stock')}: {num(i.stock)}</span>
                     </span>
                   </span>
@@ -114,7 +129,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
               <div className="divide-y divide-slate-100 border-t border-slate-100">
                 {lines.map((l, i) => {
                   const it = byId.get(l.itemId)
-                  const short = sale && it && l.qty > it.stock
+                  const short = stockOut && it && l.qty > it.stock
                   const loss = sale && l.rate < l.cost
                   return (
                     <div key={l.itemId} className="px-4 py-3">
@@ -123,7 +138,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
                           <div className="truncate text-sm font-semibold">{l.name}</div>
                           <div className="mt-0.5 flex flex-wrap gap-1.5">
                             {it && <Badge tone={short ? 'red' : 'slate'}>{t('stock')}: {num(it.stock)}</Badge>}
-                            {sale && <Badge>{t('cost')}: {num(l.cost)}</Badge>}
+                            {cust && <Badge>{t('cost')}: {num(l.cost)}</Badge>}
                             {loss && <Badge tone="red">{t('belowCost')}</Badge>}
                           </div>
                         </div>
@@ -162,14 +177,14 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
           </div>
 
           <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3">
-            <Field label={sale ? t('received') : t('paidNow')}>
+            <Field label={t(text.paid)}>
               <input className={inputCls + ' num text-base font-bold'} type="number" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" />
             </Field>
             <div className="grid grid-cols-2 gap-2">
               <Btn variant={paidAmt === 0 ? 'primary' : 'ghost'} className="py-2" onClick={() => setPaid('')}>{t('fullCredit')}</Btn>
               <Btn variant={total > 0 && paidAmt === total ? 'primary' : 'ghost'} className="py-2" onClick={() => setPaid(String(total))}>{t('fullPaid')}</Btn>
             </div>
-            {paidAmt > 0 && <Field label={t('method')}><MethodSelect value={method} onChange={setMethod} /></Field>}
+            {paidAmt > 0 && <Field label={t('account')}><AccountSelect value={accountId} onChange={setAccountId} /></Field>}
           </div>
 
           <div className="mt-4 space-y-1.5 text-sm">
@@ -194,7 +209,7 @@ export default function Invoice({ type }: { type: 'sale' | 'purchase' }) {
           )}
           <input className={inputCls + ' mt-3'} value={note} onChange={e => setNote(e.target.value)} placeholder={t('note')} />
           <Btn className="mt-3 w-full py-3 text-base" disabled={!party || total <= 0 || saving} onClick={save}>
-            {sale ? t('saveSale') : t('savePurchase')}
+            {t(text.save)}
           </Btn>
           {!party && lines.length > 0 && <p className="mt-2 text-center text-xs text-slate-500">{t('pickPartyFirst')}</p>}
         </Card>

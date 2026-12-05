@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import type { Txn } from './db'
 
 export type Lang = 'en' | 'ur'
 
@@ -9,6 +10,10 @@ const D = {
   newPurchase: ['New Purchase', 'Nayi Purchase'],
   sale: ['Sale', 'Sale'],
   purchase: ['Purchase', 'Purchase'],
+  sale_return: ['Sale Return', 'Sale Return (Wapsi)'],
+  purchase_return: ['Purchase Return', 'Purchase Return (Wapsi)'],
+  transfer: ['Transfer', 'Transfer'],
+  cashBank: ['Cash & Bank', 'Cash aur Bank'],
   payment_in: ['Payment Received', 'Wasooli'],
   payment_out: ['Payment Paid', 'Adaigi'],
   expense: ['Expense', 'Kharcha'],
@@ -145,6 +150,11 @@ const D = {
   cat_transport: ['Transport / Cargo', 'Kiraya / Cargo'],
   cat_bills: ['Utility bills', 'Bijli / bills'],
   cat_packing: ['Packing', 'Packing'],
+  cat_food: ['Food / Tea', 'Khana / Chai'],
+  cat_mobile: ['Mobile / Internet', 'Mobile / Internet'],
+  cat_repair: ['Repair / Maintenance', 'Marammat'],
+  cat_commission: ['Commission', 'Commission'],
+  cat_bank: ['Bank charges', 'Bank charges'],
   cat_zakat: ['Zakat / Charity', 'Zakat / Sadqa'],
   cat_home: ['Home / Drawings', 'Ghar ka kharcha'],
   cat_other: ['Other', 'Deegar'],
@@ -164,10 +174,51 @@ const D = {
   cashOut: ['Money paid out', 'Paisa gaya'],
   totalPurchases: ['Total purchases', 'Kul purchase'],
   positionToday: ['Position today', 'Aaj ki position'],
-  netPosition: ['Stock + receivable − payable', 'Stock + lena − dena'],
+  netPosition: ['Net worth (cash + stock + receivable − payable)', 'Kul maal (cash + stock + lena − dena)'],
   stockByBrand: ['Stock value by brand', 'Brand ke hisaab se stock'],
   topItems: ['Most profitable items', 'Sab se zyada munafe wale items'],
 
+  newCategory: ['New category', 'Nayi category'],
+  saleReturnSub: ['Customer returned goods. Stock comes back and the customer balance goes down.', 'Customer ne maal wapas kiya. Stock wapas aata hai aur customer ka balance kam hota hai.'],
+  purchaseReturnSub: ['Damaged or wrong goods sent back to the supplier. Stock goes out and what you owe goes down.', 'Toota ya ghalat maal supplier ko wapas. Stock kam hota hai aur aap ka dena kam hota hai.'],
+  refundedNow: ['Cash refunded now', 'Abhi cash wapas kiya'],
+  receivedBack: ['Cash received back now', 'Abhi cash wapas mila'],
+  saveReturn: ['Save Return', 'Return Save Karein'],
+  account: ['Account', 'Account'],
+  accounts: ['accounts', 'accounts'],
+  allAccounts: ['All accounts', 'Tamam accounts'],
+  addAccount: ['Add Account', 'Naya Account'],
+  editAccount: ['Edit Account', 'Account Edit Karein'],
+  accountName: ['Account name', 'Account ka naam'],
+  kind_cash: ['Cash in hand', 'Hath ka cash'],
+  kind_bank: ['Bank account', 'Bank account'],
+  kind_wallet: ['JazzCash / Easypaisa', 'JazzCash / Easypaisa'],
+  depositTo: ['Received in', 'Kis mein aaya'],
+  paidFrom: ['Paid from', 'Kis se diya'],
+  from: ['From', 'Kahan se'],
+  to: ['To', 'Kahan'],
+  needTwoAccounts: ['Add a bank account first, then you can move money between accounts.', 'Pehle bank account banayein, phir accounts ke darmiyan paisa transfer ho sakega.'],
+  totalMoney: ['Total cash and bank', 'Kul cash aur bank'],
+  dailyCash: ['Daily cash book', 'Roz ka cash'],
+  closingBalance: ['Closing balance', 'Closing balance'],
+  noCashEntries: ['no cash entries on this day', 'is din koi cash entry nahi'],
+  netCash: ['Net cash', 'Net cash'],
+  todayProfit: ["Today's profit", 'Aaj ka munafa'],
+  afterExpenses: ['after expenses', 'kharche nikaal kar'],
+  profit: ['Profit', 'Munafa'],
+  profitRatio: ['Profit %', 'Munafa %'],
+  itemProfit: ['Item-wise profit', 'Item wise munafa'],
+  dailyProfit: ['Daily profit', 'Roz ka munafa'],
+  monthlyProfit: ['Monthly profit', 'Mahana munafa'],
+  partyProfit: ['Party-wise profit', 'Party wise munafa'],
+  month: ['Month', 'Mahina'],
+  period: ['Period', 'Muddat'],
+  today: ['Today', 'Aaj'],
+  customRange: ['Custom dates', 'Apni tareekh'],
+  debit: ['Debit', 'Debit'],
+  credit: ['Credit', 'Credit'],
+  detail: ['Detail', 'Tafseel'],
+  statement: ['Statement', 'Statement'],
   language: ['Language', 'Zabaan'],
   business: ['Business', 'Karobar'],
   syncTitle: ['Cloud sync', 'Cloud sync'],
@@ -203,6 +254,15 @@ export function LangProvider({ children }: { children: ReactNode }) {
 }
 
 export const useLang = () => useContext(Ctx)
+
+type T = (k: Key) => string
+/** Kharche ki category: built-in ka tarjuma, apni banayi hui waise hi */
+export const catLabel = (t: T, c?: string) => {
+  const k = 'cat_' + (c || 'other')
+  return k in D ? t(k as Key) : c!
+}
+/** List mein transaction ka naam: party, kharche ki category, ya qisam */
+export const txnTitle = (t: T, x: Txn) => x.partyName ?? (x.type === 'expense' ? catLabel(t, x.category) : t(x.type))
 
 export function useT() {
   const { lang } = useContext(Ctx)

@@ -6,7 +6,7 @@ import { addTxn, CASH_ID, db, isOrder, lineCost, lineTotal, type Item, type Line
 import { AccountSelect, PartyForm } from '../forms'
 import { useT, type Key } from '../i18n'
 import { money, num, today } from '../lib'
-import { Badge, Btn, Card, Empty, Field, inputCls, PageHead, Picker } from '../ui'
+import { Badge, Btn, Card, Empty, Field, inputCls, PageHead, Picker, toast } from '../ui'
 
 type BillType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return' | 'estimate' | 'sale_order' | 'purchase_order'
 const TEXT: Record<BillType, { title: Key; sub: Key; paid: Key; save: Key }> = {
@@ -90,7 +90,8 @@ export default function Invoice({ type }: { type: BillType }) {
       lines: lines.filter(l => l.qty > 0).map(l => (cust ? l : { ...l, cost: l.rate })),
     })
     if (fromId && !order) await db.txns.update(fromId, { converted: (await db.txns.get(id))?.no, updatedAt: Date.now() })
-    nav(`/txn/${id}?new=1`)
+    toast(t('saved'))
+    nav(`/txn/${id}`)
   }
 
   return (

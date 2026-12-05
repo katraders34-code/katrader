@@ -1,25 +1,24 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowDownLeft, ArrowUpRight, Boxes, ChevronRight, HandCoins, ShoppingCart, TrendingUp, TriangleAlert, Truck, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, Boxes, ChevronRight, HandCoins, ShoppingCart, TriangleAlert, Truck, Wallet } from 'lucide-react'
 import { belowCost, cashDir, db, itemStatus, profitOf, salesSign } from '../db'
 import { ExpenseForm, PaymentForm } from '../forms'
 import { txnTitle, useT } from '../i18n'
 import { fmtDate, money, today } from '../lib'
 import { Card, Empty } from '../ui'
 
-function Stat({ label, value, sub, icon: Icon, tone }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string }) {
+function Stat({ label, value, sub, icon: Icon, tone, to }: { label: string; value: string; sub?: string; icon: typeof Wallet; tone: string; to: string }) {
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-xs font-semibold text-slate-500">{label}</div>
-          <div className="num mt-1.5 text-lg font-extrabold tracking-tight sm:text-2xl">{value}</div>
-          {sub && <div className="mt-1 text-xs text-slate-500">{sub}</div>}
-        </div>
-        <span className={`hidden size-10 shrink-0 place-items-center rounded-xl sm:grid ${tone}`}><Icon className="size-5" /></span>
+    <Link to={to} className="group rounded-2xl bg-white p-4 shadow-card ring-1 ring-slate-900/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className={`grid size-9 place-items-center rounded-xl sm:size-10 ${tone}`}><Icon className="size-[18px] sm:size-5" /></span>
+        <ChevronRight className="size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500" />
       </div>
-    </Card>
+      <div className="mt-3 text-xs font-medium text-slate-500">{label}</div>
+      <div className="num mt-0.5 text-lg font-bold tracking-tight sm:text-2xl">{value}</div>
+      {sub && <div className="mt-1 text-xs text-slate-400">{sub}</div>}
+    </Link>
   )
 }
 
@@ -71,35 +70,55 @@ export default function Dashboard() {
   ]
 
   const quick = [
-    { label: t('newSale'), icon: ShoppingCart, to: '/sale', cls: 'bg-brand-600 text-white' },
-    { label: t('newPurchase'), icon: Truck, to: '/purchase', cls: 'bg-white text-slate-800 border border-slate-200' },
-    { label: t('receivePayment'), icon: ArrowDownLeft, on: () => setModal('in'), cls: 'bg-emerald-600 text-white' },
-    { label: t('makePayment'), icon: ArrowUpRight, on: () => setModal('out'), cls: 'bg-white text-slate-800 border border-slate-200' },
-    { label: t('addExpense'), icon: Wallet, on: () => setModal('exp'), cls: 'bg-white text-slate-800 border border-slate-200' },
+    { label: t('newSale'), icon: ShoppingCart, to: '/sale', cls: 'bg-brand-600 text-white shadow-md shadow-brand-600/30' },
+    { label: t('newPurchase'), icon: Truck, to: '/purchase', cls: 'bg-violet-50 text-violet-600' },
+    { label: t('receivePayment'), icon: ArrowDownLeft, on: () => setModal('in'), cls: 'bg-emerald-50 text-emerald-600' },
+    { label: t('makePayment'), icon: ArrowUpRight, on: () => setModal('out'), cls: 'bg-rose-50 text-rose-600' },
+    { label: t('addExpense'), icon: Wallet, on: () => setModal('exp'), cls: 'bg-amber-50 text-amber-600' },
   ]
 
   return (
     <div className="space-y-5">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 via-brand-600 to-brand-500 p-5 text-white shadow-lg shadow-brand-600/20 sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-28 right-24 size-56 rounded-full bg-white/5" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div>
+            <p className="text-sm font-medium text-brand-100">{fmtDate(day)}</p>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{t('welcome')}</h1>
+            <p className="mt-1 text-sm text-brand-100">{t('tagline')}</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[
+              { l: t('todaySale'), v: todaySale },
+              { l: t('todayProfit'), v: todayProfit },
+              { l: t('monthProfit'), v: monthProfit },
+            ].map(x => (
+              <div key={x.l} className="rounded-2xl bg-white/10 px-3 py-2.5 ring-1 ring-inset ring-white/15 backdrop-blur sm:px-4 sm:py-3">
+                <div className="text-[11px] font-medium text-brand-100 sm:text-xs">{x.l}</div>
+                <div className="num mt-0.5 text-sm font-bold sm:text-xl">{money(x.v)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       <div>
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t('welcome')}</h1>
-        <p className="text-sm text-slate-500">{fmtDate(day)} · {t('tagline')}</p>
+        <h2 className="mb-2.5 text-xs font-bold uppercase tracking-widest text-slate-400">{t('quickActions')}</h2>
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+          {quick.map(q => {
+            const cls = 'group flex flex-col items-center gap-2 rounded-2xl bg-white p-3 text-center text-xs font-semibold text-slate-700 shadow-card ring-1 ring-slate-900/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg active:scale-95 sm:flex-row sm:p-3.5 sm:text-left sm:text-sm'
+            const body = <><span className={`grid size-10 shrink-0 place-items-center rounded-xl ${q.cls}`}><q.icon className="size-5" /></span><span className="leading-tight">{q.label}</span></>
+            return q.to ? <Link key={q.label} to={q.to} className={cls}>{body}</Link> : <button key={q.label} type="button" onClick={q.on} className={cls}>{body}</button>
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-        {quick.map(q => {
-          const cls = `flex items-center gap-2.5 rounded-2xl px-3.5 py-3 text-left text-sm font-semibold shadow-sm transition hover:brightness-95 ${q.cls}`
-          const body = <><q.icon className="size-5 shrink-0" /><span className="leading-tight">{q.label}</span></>
-          return q.to ? <Link key={q.label} to={q.to} className={cls}>{body}</Link> : <button key={q.label} type="button" onClick={q.on} className={cls}>{body}</button>
-        })}
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Stat label={t('totalReceivable')} value={money(receivable)} sub={`${debtors.length} ${t('parties')}`} icon={HandCoins} tone="bg-emerald-50 text-emerald-600" />
-        <Stat label={t('totalPayable')} value={money(payable)} sub={`${creditors.length} ${t('suppliers')}`} icon={ArrowUpRight} tone="bg-rose-50 text-rose-600" />
-        <Stat label={t('stockValue')} value={money(stockValue)} sub={`${items.filter(i => i.stock > 0).length} ${t('itemsInStock')}`} icon={Boxes} tone="bg-brand-50 text-brand-600" />
-        <Stat label={t('cashBank')} value={money(cash)} sub={`${accounts.length} ${t('accounts')}`} icon={Wallet} tone="bg-amber-50 text-amber-600" />
-        <Stat label={t('todaySale')} value={money(todaySale)} sub={`${t('todayProfit')}: ${money(todayProfit)}`} icon={ShoppingCart} tone="bg-sky-50 text-sky-600" />
-        <Stat label={t('monthProfit')} value={money(monthProfit)} sub={t('afterExpenses')} icon={TrendingUp} tone="bg-violet-50 text-violet-600" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat to="/parties?f=receive" label={t('totalReceivable')} value={money(receivable)} sub={`${debtors.length} ${t('parties')}`} icon={HandCoins} tone="bg-emerald-50 text-emerald-600" />
+        <Stat to="/parties?f=pay" label={t('totalPayable')} value={money(payable)} sub={`${creditors.length} ${t('suppliers')}`} icon={ArrowUpRight} tone="bg-rose-50 text-rose-600" />
+        <Stat to="/items" label={t('stockValue')} value={money(stockValue)} sub={`${items.filter(i => i.stock > 0).length} ${t('itemsInStock')}`} icon={Boxes} tone="bg-brand-50 text-brand-600" />
+        <Stat to="/cash" label={t('cashBank')} value={money(cash)} sub={`${accounts.length} ${t('accounts')}`} icon={Wallet} tone="bg-amber-50 text-amber-600" />
       </div>
 
       <Card className="p-4">

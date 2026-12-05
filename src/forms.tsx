@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { addTxn, CASH_ID, db, type Account, type Item, type Party } from './db'
 import { catLabel, useT } from './i18n'
 import { money, today, uid } from './lib'
-import { Btn, Field, inputCls, Modal, Picker } from './ui'
+import { Btn, Field, inputCls, Modal, Picker, toast } from './ui'
 
 const n = (s: string) => Number(s) || 0
 
@@ -33,6 +33,7 @@ export function PartyForm({ party, onClose }: { party?: Party; onClose: () => vo
       const opening = n(f.opening) * (f.openingSide === 'receive' ? 1 : -1)
       await db.parties.add({ ...base, id: uid(), balance: opening, opening })
     }
+    toast(t('saved'))
     onClose()
   }
   return (
@@ -79,6 +80,7 @@ export function ItemForm({ item, onClose }: { item?: Item; onClose: () => void }
       stock: n(f.stock), minStock: n(f.minStock), expiry: f.expiry, updatedAt: Date.now() }
     if (item) await db.items.update(item.id, row)
     else await db.items.add({ ...row, id: uid() })
+    toast(t('saved'))
     onClose()
   }
   const loss = n(f.salePrice) > 0 && n(f.salePrice) < n(f.purchasePrice)
@@ -112,6 +114,7 @@ export function PaymentForm({ mode, party, parties, onClose }:
   const [note, setNote] = useState('')
   const save = async () => {
     await addTxn({ type: mode, partyId: sel!.id, date, total: n(amount), paid: n(amount), discount: 0, accountId, note })
+    toast(t('saved'))
     onClose()
   }
   const due = sel ? (mode === 'payment_in' ? sel.balance : -sel.balance) : 0
@@ -161,6 +164,7 @@ export function ExpenseForm({ onClose }: { onClose: () => void }) {
   const category = cat === '__new' ? newCat.trim() : cat
   const save = async () => {
     await addTxn({ type: 'expense', category, date, total: n(amount), paid: n(amount), discount: 0, accountId, note })
+    toast(t('saved'))
     onClose()
   }
   return (
@@ -196,6 +200,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
     const row = { name: name.trim(), kind, opening: n(opening), updatedAt: Date.now() }
     if (account) await db.accounts.update(account.id, row)
     else await db.accounts.add({ ...row, id: uid() })
+    toast(t('saved'))
     onClose()
   }
   return (
@@ -231,6 +236,7 @@ export function TransferForm({ onClose }: { onClose: () => void }) {
   const toId = to && to !== from ? to : accounts.find(a => a.id !== from)?.id ?? ''
   const save = async () => {
     await addTxn({ type: 'transfer', accountId: from, toAccountId: toId, date, total: n(amount), paid: n(amount), discount: 0, note })
+    toast(t('saved'))
     onClose()
   }
   return (

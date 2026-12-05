@@ -1,29 +1,47 @@
-import { useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
-import { Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { CircleAlert, CircleCheck, Inbox, LoaderCircle, Search, TriangleAlert, X } from 'lucide-react'
 
 export const inputCls =
-  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-4 focus:ring-brand-100'
+  'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm shadow-xs outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-500 focus:ring-4 focus:ring-brand-100'
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-slate-200/70 bg-white shadow-sm ${className}`}>{children}</div>
+  return <div className={`rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5 ${className}`}>{children}</div>
 }
+
+export const Spinner = ({ className = 'size-4' }: { className?: string }) => <LoaderCircle className={`animate-spin ${className}`} />
 
 const variants = {
-  primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-sm',
+  primary: 'bg-brand-600 text-white shadow-sm shadow-brand-600/25 hover:bg-brand-700',
   soft: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
-  ghost: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50',
+  ghost: 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50',
   danger: 'bg-rose-50 text-rose-700 hover:bg-rose-100',
-  success: 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm',
+  dangerSolid: 'bg-rose-600 text-white shadow-sm hover:bg-rose-700',
+  success: 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/25 hover:bg-emerald-700',
 }
 
-export function Btn({ variant = 'primary', className = '', ...p }:
+/** Button: agar onClick koi async kaam kare to khud spinner dikhata hai aur dobara click rok deta hai */
+export function Btn({ variant = 'primary', className = '', onClick, disabled, children, ...p }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: keyof typeof variants }) {
+  const [busy, setBusy] = useState(false)
+  const alive = useRef(true)
+  useEffect(() => () => { alive.current = false }, [])
   return (
     <button
       type="button"
       {...p}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${className}`}
-    />
+      disabled={disabled || busy}
+      onClick={e => {
+        const r = onClick?.(e) as unknown
+        if (r instanceof Promise) {
+          setBusy(true)
+          r.catch(err => { toast(String(err?.message ?? err), 'error') }).finally(() => { if (alive.current) setBusy(false) })
+        }
+      }}
+      className={`inline-flex select-none items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 ${variants[variant]} ${className}`}
+    >
+      {busy && <Spinner />}
+      {children}
+    </button>
   )
 }
 
@@ -39,23 +57,23 @@ export function Field({ label, children, hint }: { label: string; children: Reac
 
 const tones = {
   slate: 'bg-slate-100 text-slate-600',
-  green: 'bg-emerald-50 text-emerald-700',
-  red: 'bg-rose-50 text-rose-700',
-  amber: 'bg-amber-50 text-amber-700',
-  blue: 'bg-brand-50 text-brand-700',
+  green: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/15',
+  red: 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/15',
+  amber: 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/15',
+  blue: 'bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-600/15',
 }
 export type Tone = keyof typeof tones
 
 export function Badge({ tone = 'slate', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
+  return <span className={`inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}>{children}</span>
 }
 
 export function PageHead({ title, sub, children }: { title: string; sub?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div className="no-print mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
-        {sub && <p className="mt-0.5 text-sm text-slate-500">{sub}</p>}
+        <h1 className="text-[22px] font-bold tracking-tight text-slate-900 sm:text-2xl">{title}</h1>
+        {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -63,7 +81,12 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
 }
 
 export function Empty({ text }: { text: string }) {
-  return <div className="px-4 py-10 text-center text-sm text-slate-400">{text}</div>
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-400"><Inbox className="size-6" /></span>
+      <p className="max-w-xs text-sm text-slate-500">{text}</p>
+    </div>
+  )
 }
 
 export function Chips<T extends string>({ value, onChange, options }:
@@ -75,12 +98,12 @@ export function Chips<T extends string>({ value, onChange, options }:
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
-          className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-            value === o.value ? 'bg-brand-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+          className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition active:scale-95 ${
+            value === o.value ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
           }`}
         >
           {o.label}
-          {o.count !== undefined && <span className="ml-1.5 opacity-70">{o.count}</span>}
+          {o.count !== undefined && <span className={`ml-1.5 rounded-full px-1.5 py-px text-xs ${value === o.value ? 'bg-white/20' : 'bg-slate-100 text-slate-500'}`}>{o.count}</span>}
         </button>
       ))}
     </div>
@@ -91,7 +114,12 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
   return (
     <div className="relative">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-      <input className={inputCls + ' pl-9'} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
+      <input className={inputCls + ' pl-9 pr-9'} value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder} />
+      {value && (
+        <button type="button" aria-label="Clear" onClick={() => onChange('')} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:bg-slate-100">
+          <X className="size-4" />
+        </button>
+      )}
     </div>
   )
 }
@@ -103,17 +131,18 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
     return () => window.removeEventListener('keydown', h)
   }, [onClose])
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={onClose}>
+    <div className="no-print fixed inset-0 z-50 flex animate-fade items-end justify-center bg-slate-900/50 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-md sm:rounded-3xl"
+        className="max-h-[92vh] w-full animate-sheet overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-md sm:animate-pop sm:rounded-3xl"
         onMouseDown={e => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-200 sm:hidden" />
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
+          <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full p-1.5 text-slate-500 transition hover:bg-slate-100 active:scale-90">
             <X className="size-5" />
           </button>
         </div>
@@ -166,20 +195,77 @@ export function Picker<T extends { id: string; name: string }>({ options, onPick
         }}
       />
       {open && list.length > 0 && (
-        <div className="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+        <div className="absolute z-30 mt-1.5 max-h-72 w-full animate-pop overflow-y-auto rounded-xl bg-white p-1 shadow-xl ring-1 ring-slate-900/10">
           {list.map((o, i) => (
             <button
               key={o.id}
               type="button"
               onMouseEnter={() => setHi(i)}
               onClick={() => pick(o)}
-              className={`block w-full px-3 py-2 text-left text-sm ${i === hi ? 'bg-brand-50' : ''}`}
+              className={`block w-full rounded-lg px-3 py-2 text-left text-sm ${i === hi ? 'bg-brand-50' : ''}`}
             >
               {render ? render(o) : o.name}
             </button>
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// ---------- Toast: har kaam ke baad chhota sa paigham ----------
+
+interface ToastItem { id: number; text: string; kind: 'success' | 'error' }
+let toasts: ToastItem[] = []
+const subs = new Set<() => void>()
+const emit = () => subs.forEach(f => f())
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+
+export function toast(text: string, kind: ToastItem['kind'] = 'success') {
+  const id = Date.now() + Math.random()
+  toasts = [...toasts, { id, text, kind }]
+  emit()
+  setTimeout(() => { toasts = toasts.filter(x => x.id !== id); emit() }, kind === 'error' ? 5000 : 2600)
+}
+
+export function Toaster() {
+  const list = useSyncExternalStore(subscribe, () => toasts)
+  return (
+    <div className="no-print pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-auto lg:left-auto lg:right-6 lg:top-16 lg:items-end" role="status" aria-live="polite">
+      {list.map(x => (
+        <div key={x.id} className="pointer-events-auto flex max-w-sm animate-toast items-center gap-2.5 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
+          {x.kind === 'success' ? <CircleCheck className="size-5 shrink-0 text-emerald-400" /> : <CircleAlert className="size-5 shrink-0 text-rose-400" />}
+          {x.text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// ---------- Confirm: browser ke popup ki jagah apna dialog ----------
+
+interface Ask { title: string; text?: string; yes: string; no: string; danger?: boolean; resolve: (ok: boolean) => void }
+let ask: Ask | null = null
+
+export function confirmDialog(o: Omit<Ask, 'resolve'>) {
+  return new Promise<boolean>(resolve => { ask = { ...o, resolve }; emit() })
+}
+
+export function ConfirmHost() {
+  const a = useSyncExternalStore(subscribe, () => ask)
+  if (!a) return null
+  const done = (ok: boolean) => { ask = null; emit(); a.resolve(ok) }
+  return (
+    <div className="no-print fixed inset-0 z-[60] flex animate-fade items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm" onMouseDown={() => done(false)}>
+      <div role="alertdialog" aria-modal="true" aria-label={a.title} className="w-full max-w-sm animate-pop rounded-3xl bg-white p-6 shadow-2xl" onMouseDown={e => e.stopPropagation()}>
+        <span className={`grid size-12 place-items-center rounded-2xl ${a.danger ? 'bg-rose-50 text-rose-600' : 'bg-brand-50 text-brand-600'}`}><TriangleAlert className="size-6" /></span>
+        <h2 className="mt-4 text-lg font-bold tracking-tight">{a.title}</h2>
+        {a.text && <p className="mt-1.5 text-sm text-slate-600">{a.text}</p>}
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <Btn variant="ghost" onClick={() => done(false)}>{a.no}</Btn>
+          <Btn variant={a.danger ? 'dangerSolid' : 'primary'} onClick={() => done(true)} autoFocus>{a.yes}</Btn>
+        </div>
+      </div>
     </div>
   )
 }

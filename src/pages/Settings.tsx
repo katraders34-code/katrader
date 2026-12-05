@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { CloudOff, Download, Languages, RotateCcw, Smartphone, Store, Upload } from 'lucide-react'
 import { useOnline } from '../App'
 import { exportBackup, importBackup, resetToSeed } from '../db'
 import { useLang, useT } from '../i18n'
 import { BUSINESS, today } from '../lib'
-import { Btn, Card, PageHead } from '../ui'
+import { Btn, Card, confirmDialog, PageHead, toast } from '../ui'
 
 function Section({ icon: Icon, title, children }: { icon: typeof Store; title: string; children: React.ReactNode }) {
   return (
@@ -23,7 +23,6 @@ export default function Settings() {
   const { lang, setLang } = useLang()
   const online = useOnline()
   const file = useRef<HTMLInputElement>(null)
-  const [msg, setMsg] = useState('')
 
   const download = async () => {
     const url = URL.createObjectURL(new Blob([await exportBackup()], { type: 'application/json' }))
@@ -32,21 +31,21 @@ export default function Settings() {
     a.download = `ka-traders-backup-${today()}.json`
     a.click()
     URL.revokeObjectURL(url)
+    toast(t('backupDownloaded'))
   }
   const restore = async (f?: File) => {
-    if (!f || !confirm(t('confirmRestore'))) return
-    try { await importBackup(await f.text()); setMsg(t('restoreDone')) } catch { setMsg(t('restoreFailed')) }
+    if (!f || !(await confirmDialog({ title: t('restoreBackup'), text: t('confirmRestore'), yes: t('restoreBackup'), no: t('cancel'), danger: true }))) return
+    try { await importBackup(await f.text()); toast(t('restoreDone')) } catch { toast(t('restoreFailed'), 'error') }
   }
   const reset = async () => {
-    if (!confirm(t('confirmReset'))) return
+    if (!(await confirmDialog({ title: t('resetData'), text: t('confirmReset'), yes: t('resetData'), no: t('cancel'), danger: true }))) return
     await resetToSeed()
-    setMsg(t('resetDone'))
+    toast(t('resetDone'))
   }
 
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <PageHead title={t('settings')} />
-      {msg && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{msg}</p>}
 
       <Section icon={Languages} title={t('language')}>
         <div className="grid grid-cols-2 gap-2">

@@ -1,15 +1,14 @@
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, ArrowRightLeft, CircleCheck, MessageCircle, Printer, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, MessageCircle, Printer, Trash2 } from 'lucide-react'
 import { db, deleteTxn, isBill, isOrder, lineTotal } from '../db'
 import { txnTitle, useT } from '../i18n'
 import { BUSINESS, fmtDate, money, num, waLink } from '../lib'
-import { Btn, Card, Empty } from '../ui'
+import { Btn, Card, confirmDialog, Empty, toast } from '../ui'
 
 export default function TxnView() {
   const t = useT()
   const { id = '' } = useParams()
-  const [params] = useSearchParams()
   const nav = useNavigate()
   const data = useLiveQuery(async () => {
     const x = await db.txns.get(id)
@@ -37,18 +36,14 @@ export default function TxnView() {
   ].join('\n')
 
   const remove = async () => {
-    if (!confirm(t('confirmDelete'))) return
+    if (!(await confirmDialog({ title: t('deleteEntry'), text: t('confirmDelete'), yes: t('delete'), no: t('cancel'), danger: true }))) return
     await deleteTxn(x.id)
+    toast(t('deleted'))
     nav(-1)
   }
 
   return (
     <div className="mx-auto max-w-2xl">
-      {params.get('new') && (
-        <div className="no-print mb-4 flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
-          <CircleCheck className="size-5" />{t('saved')}
-        </div>
-      )}
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Btn variant="ghost" onClick={() => nav(-1)}><ArrowLeft className="size-4" />{t('back')}</Btn>
         <div className="ml-auto flex flex-wrap gap-2">

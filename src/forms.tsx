@@ -301,3 +301,43 @@ export function DiscountForm({ party, onClose }: { party: Party; onClose: () => 
     </Modal>
   )
 }
+
+/** Asal cash/bank balance likhein; farq ki entry (izafa/kami) khud ban jati hai */
+export function AdjustForm({ balanceOf, onClose }: { balanceOf: (id: string) => number; onClose: () => void }) {
+  const t = useT()
+  const [accountId, setAccountId] = useState(CASH_ID)
+  const [actual, setActual] = useState('')
+  const [date, setDate] = useState(today())
+  const [note, setNote] = useState('')
+  const inApp = balanceOf(accountId)
+  const diff = actual === '' ? 0 : Math.round((n(actual) - inApp) * 100) / 100
+  const save = async () => {
+    await addTxn({ type: diff > 0 ? 'cash_add' : 'cash_reduce', date, total: Math.abs(diff), paid: Math.abs(diff), discount: 0, accountId, note })
+    toast(t('saved'))
+    onClose()
+  }
+  return (
+    <Modal title={t('adjustBalance')} onClose={onClose}>
+      <div className="space-y-3">
+        <p className="text-xs text-slate-500">{t('adjustSub')}</p>
+        <Field label={t('account')}><AccountSelect value={accountId} onChange={setAccountId} /></Field>
+        <div className="flex justify-between rounded-xl bg-slate-50 px-3 py-2.5 text-sm">
+          <span className="text-slate-500">{t('appBalance')}</span><b className={`num ${inApp < 0 ? 'text-rose-600' : ''}`}>{money(inApp)}</b>
+        </div>
+        <Field label={t('actualBalance')}>
+          <input className={inputCls + ' num text-lg font-bold'} type="number" value={actual} onChange={e => setActual(e.target.value)} placeholder="0" autoFocus />
+        </Field>
+        {diff !== 0 && (
+          <div className={`flex justify-between rounded-xl px-3 py-2.5 text-sm font-semibold ${diff > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+            <span>{t('difference')} ({t(diff > 0 ? 'cash_add' : 'cash_reduce')})</span><span className="num">{diff > 0 ? '+' : '−'}{money(Math.abs(diff))}</span>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t('date')}><input className={inputCls} type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label={t('note')}><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} /></Field>
+        </div>
+        <Btn className="w-full" disabled={actual === '' || diff === 0} onClick={save}>{t('save')}</Btn>
+      </div>
+    </Modal>
+  )
+}

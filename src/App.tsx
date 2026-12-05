@@ -17,6 +17,7 @@ import Reports from './pages/Reports'
 import ProfitReports from './pages/ProfitReports'
 import ReportView from './pages/ReportView'
 import Settings from './pages/Settings'
+import Closing from './pages/Closing'
 
 interface NavItem { to: string; icon: typeof Users; key: Key; head?: Key }
 /** head = is item se pehle sidebar mein chhota sa heading */
@@ -191,6 +192,7 @@ export default function App() {
             <Route path="/reports/profit" element={<ProfitReports />} />
             <Route path="/reports/:id" element={<ReportView />} />
             <Route path="/settings" element={<Settings />} />
+            <Route path="/closing" element={<Closing />} />
             <Route path="/more" element={<More />} />
           </Routes>
         </div>

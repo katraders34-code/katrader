@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Banknote, Landmark, Pencil, Plus, ScrollText, Smartphone } from 'lucide-react'
+import { ArrowLeftRight, Banknote, Scale, Landmark, Pencil, Plus, ScrollText, Smartphone } from 'lucide-react'
 import { cashEffect, db, type Account } from '../db'
-import { AccountForm, TransferForm } from '../forms'
+import { AccountForm, AdjustForm, TransferForm } from '../forms'
 import { txnTitle, useT } from '../i18n'
 import { fmtDate, money, today } from '../lib'
 import { Badge, Btn, Card, Chips, Empty, inputCls, PageHead } from '../ui'
@@ -16,7 +16,7 @@ export default function Cash() {
   const txns = useLiveQuery(() => db.txns.toArray()) ?? []
   const [sel, setSel] = useState('all')
   const [date, setDate] = useState(today())
-  const [modal, setModal] = useState<Account | 'new' | 'transfer' | null>(null)
+  const [modal, setModal] = useState<Account | 'new' | 'transfer' | 'adjust' | null>(null)
 
   const effect = (x: (typeof txns)[number], id: string) => (id === 'all' ? accounts.reduce((s, a) => s + cashEffect(x, a.id), 0) : cashEffect(x, id))
   const balance = (id: string, upTo?: string) =>
@@ -32,6 +32,7 @@ export default function Cash() {
   return (
     <div>
       <PageHead title={t('cashBank')} sub={`${t('totalMoney')}: ${money(balance('all'))}`}>
+        <Btn variant="ghost" onClick={() => setModal('adjust')}><Scale className="size-4" />{t('adjustBalance')}</Btn>
         <Btn variant="ghost" onClick={() => setModal('transfer')}><ArrowLeftRight className="size-4" />{t('transfer')}</Btn>
         <Btn onClick={() => setModal('new')}><Plus className="size-4" />{t('addAccount')}</Btn>
       </PageHead>
@@ -92,6 +93,7 @@ export default function Cash() {
       </Card>
 
       {modal === 'transfer' && <TransferForm onClose={() => setModal(null)} />}
+      {modal === 'adjust' && <AdjustForm balanceOf={id => balance(id)} onClose={() => setModal(null)} />}
       {modal === 'new' && <AccountForm onClose={() => setModal(null)} />}
       {modal && typeof modal === 'object' && <AccountForm account={modal} onClose={() => setModal(null)} />}
     </div>

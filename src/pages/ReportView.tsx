@@ -33,7 +33,7 @@ function View({ id }: { id: string }) {
   const def = REPORTS.find(r => r.id === id)
   const now = today()
   const noDates = def?.preset === 'none'
-  const [preset, setPreset] = useState<Preset>(def?.preset === 'today' ? 'today' : 'month')
+  const [preset, setPreset] = useState<Preset>(def?.preset === 'today' ? 'today' : def?.preset === 'all' ? 'all' : 'month')
   const [[from, to], setRange] = useState(() => range(def?.preset === 'today' ? 'today' : 'month', now))
   const [partyId, setPartyId] = useState('')
   const [itemId, setItemId] = useState('')

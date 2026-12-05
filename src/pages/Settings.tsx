@@ -1,5 +1,6 @@
 import { useRef } from 'react'
-import { CloudOff, Download, Languages, RotateCcw, Smartphone, Store, Upload } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CloudOff, Download, Languages, Lock, RotateCcw, Smartphone, Store, Upload } from 'lucide-react'
 import { useOnline } from '../App'
 import { exportBackup, importBackup, resetToSeed } from '../db'
 import { useLang, useT } from '../i18n'
@@ -66,6 +67,11 @@ export default function Settings() {
 
       <Section icon={Smartphone} title={t('installTitle')}>
         <p className="text-sm text-slate-600">{t('installText')}</p>
+      </Section>
+
+      <Section icon={Lock} title={t('closingTitle')}>
+        <p className="mb-3 text-sm text-slate-600">{t('closingSub')}</p>
+        <Link to="/closing" className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white"><Lock className="size-4" />{t('closeBooks')}</Link>
       </Section>
 
       <Section icon={Download} title={t('backup')}>

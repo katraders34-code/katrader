@@ -25,7 +25,7 @@ export interface Def {
   title: Key
   needs?: 'party' | 'item' | 'account'
   /** none = tareekh nahi lagti (aaj ki position) */
-  preset?: 'today' | 'month' | 'none'
+  preset?: 'today' | 'month' | 'all' | 'none'
   run: (c: Ctx) => Result
 }
 
@@ -92,7 +92,41 @@ function moneyBook(c: Ctx, accountId: string): Result {
   return { head: [c.t('date'), c.t('billNo'), c.t('type'), c.t('detail'), c.t('moneyIn'), c.t('moneyOut'), c.t('balance')], rows, foot }
 }
 
+/** Har din (ya mahine) ki ek line: kitne bill, kitni sale, naqd/udhaar, wasooli, kharcha, munafa aur din ke aakhir mein cash+bank */
+function periodSummary(c: Ctx, keyOf: (date: string) => string, label: (k: string) => string): Result {
+  const eff = (x: Txn) => c.accounts.reduce((s, a) => s + cashEffect(x, a.id), 0)
+  let run = c.accounts.reduce((s, a) => s + a.opening, 0) + c.all.filter(x => c.from && x.date < c.from).reduce((s, x) => s + eff(x), 0)
+  const m = new Map<string, number[]>()
+  for (const x of c.txns) {
+    const k = keyOf(x.date)
+    // 0 bills, 1 net sale, 2 naqd, 3 udhaar, 4 wasooli, 5 purchase, 6 kharcha, 7 munafa, 8 aaya, 9 gaya, 10 closing
+    const a = m.get(k) ?? Array(11).fill(0)
+    const s = salesSign(x)
+    if (x.type === 'sale') a[0]++
+    if (s) { a[1] += s * x.total; a[2] += s * x.paid; a[3] += s * (x.total - x.paid); a[7] += profitOf(x) }
+    if (x.type === 'payment_in') a[4] += x.total
+    if (x.type === 'purchase') a[5] += x.total
+    if (x.type === 'purchase_return') a[5] -= x.total
+    if (x.type === 'expense') { a[6] += x.total; a[7] -= x.total }
+    const e = eff(x)
+    if (x.type !== 'transfer') { if (e > 0) a[8] += e; else a[9] -= e }
+    run += e
+    a[10] = run
+    m.set(k, a)
+  }
+  const rows = [...m].map(([k, a]) => [label(k), ...a] as Cell[])
+  const foot = sumCols(c.t, rows, 12, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); foot[11] = run
+  return {
+    head: [c.t('date'), c.t('bills'), c.t('netSale'), c.t('cashSale'), c.t('creditSale'), c.t('payment_in'), c.t('purchase'),
+      c.t('expenses'), c.t('netProfit'), c.t('moneyIn'), c.t('moneyOut'), c.t('cashBankClosing')],
+    rows, foot,
+  }
+}
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
 export const REPORTS: Def[] = [
+  { id: 'dailysum', group: 'grp_txn', title: 'r_dailysum', run: c => periodSummary(c, d => d, fmtDate) },
+  { id: 'monthlysum', group: 'grp_txn', title: 'r_monthlysum', preset: 'all', run: c => periodSummary(c, d => d.slice(0, 7), k => `${MONTHS[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`) },
   { id: 'sale', group: 'grp_txn', title: 'r_sale', run: c => billReport(c, 's') },
   { id: 'purchase', group: 'grp_txn', title: 'r_purchase', run: c => billReport(c, 'p') },
   { id: 'daybook', group: 'grp_txn', title: 'r_daybook', preset: 'today', run: dayBook },

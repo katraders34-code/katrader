@@ -10,6 +10,7 @@ export const TXN_TONE: Record<TxnType, Tone> = {
   sale: 'blue', purchase: 'slate', sale_return: 'amber', purchase_return: 'amber',
   payment_in: 'green', payment_out: 'red', expense: 'amber', transfer: 'slate',
   estimate: 'slate', sale_order: 'blue', purchase_order: 'slate',
+  cash_add: 'green', cash_reduce: 'red',
 }
 const TYPES = Object.keys(TXN_TONE) as TxnType[]
 

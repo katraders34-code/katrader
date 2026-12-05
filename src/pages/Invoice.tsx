@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus, Trash2, TriangleAlert, UserPlus, X } from 'lucide-react'
-import { addTxn, CASH_ID, db, discountFor, isOrder, netRate, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
+import { addTxn, CASH_ID, db, discountFor, getClosedOn, isOrder, netRate, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
 import { AccountSelect, PartyForm } from '../forms'
 import { useT, type Key } from '../i18n'
 import { money, num, today } from '../lib'
@@ -46,6 +46,8 @@ export default function Invoice({ type }: { type: BillType }) {
   const [note, setNote] = useState('')
   const [addParty, setAddParty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const closedOn = useLiveQuery(getClosedOn) ?? ''
+  const locked = !!closedOn && date <= closedOn
 
   // Estimate ya order se bill banana: party aur items pehle se bhar do
   useEffect(() => {
@@ -126,6 +128,7 @@ export default function Invoice({ type }: { type: BillType }) {
     toast(t('saved'))
     nav(`/txn/${id}`)
   }
+  const trySave = () => save().catch(e => { setSaving(false); throw e })
 
   return (
     <div>
@@ -275,9 +278,10 @@ export default function Invoice({ type }: { type: BillType }) {
             </p>
           )}
           <input className={inputCls + ' mt-3'} value={note} onChange={e => setNote(e.target.value)} placeholder={t('note')} />
-          <Btn className="mt-3 w-full py-3 text-base" disabled={!party || total <= 0 || saving} onClick={save}>
+          <Btn className="mt-3 w-full py-3 text-base" disabled={!party || total <= 0 || saving || locked} onClick={trySave}>
             {t(text.save)}
           </Btn>
+          {locked && <p className="mt-2 text-center text-xs font-medium text-rose-600">{t('locked')}: {closedOn}</p>}
           {!party && lines.length > 0 && <p className="mt-2 text-center text-xs text-slate-500">{t('pickPartyFirst')}</p>}
         </Card>
       </div>

@@ -109,10 +109,11 @@ export default function TxnView() {
         )}
 
         <div className="ml-auto mt-4 w-full max-w-xs space-y-1.5 text-sm">
-          {bill && x.discount > 0 && (
+          {bill && (x.discount > 0 || !!x.tax) && (
             <>
               <div className="flex justify-between"><span className="text-slate-500">{t('subtotal')}</span><span className="num">{money(lineTotal(x.lines ?? []))}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">{t('discount')}</span><span className="num">-{money(x.discount)}</span></div>
+              {x.discount > 0 && <div className="flex justify-between"><span className="text-slate-500">{t('discount')}</span><span className="num">-{money(x.discount)}</span></div>}
+              {!!x.tax && <div className="flex justify-between"><span className="text-slate-500">{t('tax')}</span><span className="num">+{money(x.tax)}</span></div>}
             </>
           )}
           <div className="flex justify-between border-t border-slate-200 pt-2 text-base font-extrabold"><span>{t('total')}</span><span className="num">{money(x.total)}</span></div>

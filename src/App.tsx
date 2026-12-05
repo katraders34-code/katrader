@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
-import { ChartColumn, Landmark, Languages, PackageMinus, Undo2, LayoutDashboard, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Truck, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
+import { ChartColumn, ClipboardList, FileText, Landmark, Languages, PackageMinus, PackagePlus, Undo2, LayoutDashboard, LayoutGrid, Package, Receipt, Settings as SettingsIcon, ShoppingCart, Truck, Users, Wallet, Wifi, WifiOff } from 'lucide-react'
 import { useLang, useT, type Key } from './i18n'
 import Dashboard from './pages/Dashboard'
 import Invoice from './pages/Invoice'
@@ -12,15 +12,22 @@ import TxnView from './pages/TxnView'
 import Expenses from './pages/Expenses'
 import Cash from './pages/Cash'
 import Reports from './pages/Reports'
+import ProfitReports from './pages/ProfitReports'
+import ReportView from './pages/ReportView'
 import Settings from './pages/Settings'
 
-const NAV: { to: string; icon: typeof Users; key: Key }[] = [
+interface NavItem { to: string; icon: typeof Users; key: Key; head?: Key }
+/** head = is item se pehle sidebar mein chhota sa heading */
+const NAV: NavItem[] = [
   { to: '/', icon: LayoutDashboard, key: 'dashboard' },
-  { to: '/sale', icon: ShoppingCart, key: 'newSale' },
-  { to: '/purchase', icon: Truck, key: 'newPurchase' },
+  { to: '/sale', icon: ShoppingCart, key: 'newSale', head: 'sale' },
   { to: '/sale-return', icon: Undo2, key: 'sale_return' },
+  { to: '/estimate', icon: FileText, key: 'estimate' },
+  { to: '/sale-order', icon: ClipboardList, key: 'sale_order' },
+  { to: '/purchase', icon: Truck, key: 'newPurchase', head: 'purchase' },
   { to: '/purchase-return', icon: PackageMinus, key: 'purchase_return' },
-  { to: '/parties', icon: Users, key: 'parties' },
+  { to: '/purchase-order', icon: PackagePlus, key: 'purchase_order' },
+  { to: '/parties', icon: Users, key: 'parties', head: 'business' },
   { to: '/items', icon: Package, key: 'stock' },
   { to: '/cash', icon: Landmark, key: 'cashBank' },
   { to: '/transactions', icon: Receipt, key: 'transactions' },
@@ -98,18 +105,20 @@ export default function App() {
     <div className="min-h-full lg:pl-60">
       <aside className="no-print fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="px-5 py-5"><Logo /></div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3">
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-3">
           {NAV.map(n => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.to === '/'}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
-            >
-              <n.icon className="size-[18px]" />
-              {t(n.key)}
-            </NavLink>
+            <div key={n.to}>
+              {n.head && <div className="px-3 pb-1 pt-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">{t(n.head)}</div>}
+              <NavLink
+                to={n.to}
+                end={n.to === '/'}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${isActive ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}
+              >
+                <n.icon className="size-[18px]" />
+                {t(n.key)}
+              </NavLink>
+            </div>
           ))}
         </nav>
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-4">
@@ -130,6 +139,9 @@ export default function App() {
           <Route path="/purchase" element={<Invoice key="purchase" type="purchase" />} />
           <Route path="/sale-return" element={<Invoice key="sale_return" type="sale_return" />} />
           <Route path="/purchase-return" element={<Invoice key="purchase_return" type="purchase_return" />} />
+          <Route path="/estimate" element={<Invoice key="estimate" type="estimate" />} />
+          <Route path="/sale-order" element={<Invoice key="sale_order" type="sale_order" />} />
+          <Route path="/purchase-order" element={<Invoice key="purchase_order" type="purchase_order" />} />
           <Route path="/cash" element={<Cash />} />
           <Route path="/parties" element={<Parties />} />
           <Route path="/parties/:id" element={<PartyDetail />} />
@@ -138,6 +150,8 @@ export default function App() {
           <Route path="/txn/:id" element={<TxnView />} />
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/reports/profit" element={<ProfitReports />} />
+          <Route path="/reports/:id" element={<ReportView />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/more" element={<More />} />
         </Routes>

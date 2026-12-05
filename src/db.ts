@@ -32,7 +32,7 @@ export interface Item {
 export interface Account {
   id: string
   name: string
-  kind: 'cash' | 'bank' | 'wallet'
+  kind: 'cash' | 'bank' | 'wallet' | 'cheque'
   opening: number
   updatedAt: number
 }
@@ -41,8 +41,12 @@ export interface Line { itemId: string; name: string; qty: number; rate: number;
 export type TxnType =
   | 'sale' | 'purchase' | 'sale_return' | 'purchase_return'
   | 'payment_in' | 'payment_out' | 'expense' | 'transfer'
+  | 'estimate' | 'sale_order' | 'purchase_order'
 export const BILL_TYPES: TxnType[] = ['sale', 'purchase', 'sale_return', 'purchase_return']
 export const isBill = (t: TxnType) => BILL_TYPES.includes(t)
+/** Estimate aur orders: sirf kaghaz, stock/balance/cash par koi asar nahi */
+export const ORDER_TYPES: TxnType[] = ['estimate', 'sale_order', 'purchase_order']
+export const isOrder = (t: TxnType) => ORDER_TYPES.includes(t)
 
 export interface Txn {
   id: string
@@ -61,6 +65,8 @@ export interface Txn {
   toAccountId?: string
   note: string
   category?: string
+  /** Estimate/order jis bill mein badla us ka number */
+  converted?: string
   updatedAt: number
 }
 
@@ -121,12 +127,12 @@ export const balanceEffect = (t: Txn) =>
   : 0
 
 /** Stock par asar: +1 maal aaya, -1 maal gaya */
-const stockDir = (type: TxnType) =>
+export const stockDir = (type: TxnType) =>
   type === 'purchase' || type === 'sale_return' ? 1 : type === 'sale' || type === 'purchase_return' ? -1 : 0
 
 /** Paisa aaya (+1) ya gaya (-1) */
 export const cashDir = (type: TxnType) =>
-  type === 'sale' || type === 'payment_in' || type === 'purchase_return' ? 1 : type === 'transfer' ? 0 : -1
+  type === 'sale' || type === 'payment_in' || type === 'purchase_return' ? 1 : type === 'transfer' || isOrder(type) ? 0 : -1
 
 /** Kisi ek account par transaction ka asar */
 export const cashEffect = (t: Txn, accountId: string) =>
@@ -136,6 +142,7 @@ export const cashEffect = (t: Txn, accountId: string) =>
 
 const PREFIX: Record<TxnType, string> = {
   sale: 'S', purchase: 'P', sale_return: 'SR', purchase_return: 'PR', payment_in: 'R', payment_out: 'V', expense: 'E', transfer: 'T',
+  estimate: 'EST', sale_order: 'SO', purchase_order: 'PO',
 }
 
 async function nextNo(type: TxnType) {

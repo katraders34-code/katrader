@@ -208,6 +208,7 @@ export function AccountForm({ account, onClose }: { account?: Account; onClose: 
               <option value="cash">{t('kind_cash')}</option>
               <option value="bank">{t('kind_bank')}</option>
               <option value="wallet">{t('kind_wallet')}</option>
+              <option value="cheque">{t('kind_cheque')}</option>
             </select>
           </Field>
           <Field label={t('openingBalance')}><input className={inputCls} type="number" value={opening} onChange={e => setOpening(e.target.value)} placeholder="0" /></Field>

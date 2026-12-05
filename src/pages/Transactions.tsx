@@ -9,6 +9,7 @@ import { Badge, Card, Chips, Empty, PageHead, SearchBox, type Tone } from '../ui
 export const TXN_TONE: Record<TxnType, Tone> = {
   sale: 'blue', purchase: 'slate', sale_return: 'amber', purchase_return: 'amber',
   payment_in: 'green', payment_out: 'red', expense: 'amber', transfer: 'slate',
+  estimate: 'slate', sale_order: 'blue', purchase_order: 'slate',
 }
 const TYPES = Object.keys(TXN_TONE) as TxnType[]
 

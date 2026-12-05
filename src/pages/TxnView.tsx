@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, CircleCheck, MessageCircle, Printer, Trash2 } from 'lucide-react'
-import { db, deleteTxn, isBill, lineTotal } from '../db'
+import { ArrowLeft, ArrowRightLeft, CircleCheck, MessageCircle, Printer, Trash2 } from 'lucide-react'
+import { db, deleteTxn, isBill, isOrder, lineTotal } from '../db'
 import { txnTitle, useT } from '../i18n'
 import { BUSINESS, fmtDate, money, num, waLink } from '../lib'
 import { Btn, Card, Empty } from '../ui'
@@ -25,6 +25,7 @@ export default function TxnView() {
   if (!x) return <Empty text={t('notFound')} />
 
   const bill = isBill(x.type)
+  const order = isOrder(x.type)
   const due = x.total - x.paid
   const text = [
     `*${BUSINESS.name}*`,
@@ -51,6 +52,11 @@ export default function TxnView() {
       <div className="no-print mb-4 flex flex-wrap items-center gap-2">
         <Btn variant="ghost" onClick={() => nav(-1)}><ArrowLeft className="size-4" />{t('back')}</Btn>
         <div className="ml-auto flex flex-wrap gap-2">
+{order && !x.converted && (
+            <Link to={`${x.type === 'purchase_order' ? '/purchase' : '/sale'}?from=${x.id}`} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white">
+              <ArrowRightLeft className="size-4" />{x.type === 'purchase_order' ? t('convertToPurchase') : t('convertToSale')}
+            </Link>
+          )}
           <Btn variant="ghost" onClick={() => window.print()}><Printer className="size-4" />{t('print')}</Btn>
           {x.type !== 'transfer' && x.type !== 'expense' && (
             <a href={party?.phone ? waLink(party.phone, text) : `https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer"
@@ -121,7 +127,8 @@ export default function TxnView() {
               <div className="flex justify-between font-bold"><span>{t('thisBillDue')}</span><span className="num">{money(due)}</span></div>
             </>
           )}
-          {!bill && x.type !== 'transfer' && <div className="flex justify-between"><span className="text-slate-500">{t('account')}</span><span>{account?.name ?? '—'}</span></div>}
+          {order && <div className="flex justify-between"><span className="text-slate-500">{t('status')}</span><span className="font-semibold">{x.converted ? `${t('converted')} → ${x.converted}` : t('open')}</span></div>}
+          {!bill && !order && x.type !== 'transfer' && <div className="flex justify-between"><span className="text-slate-500">{t('account')}</span><span>{account?.name ?? '—'}</span></div>}
           {party && (
             <div className="flex justify-between rounded-lg bg-slate-50 px-2 py-1.5"><span className="text-slate-500">{t('currentBalance')}</span>
               <span className="num font-bold">{money(Math.abs(party.balance))} {party.balance > 0 ? t('toReceive') : party.balance < 0 ? t('toPay') : ''}</span></div>

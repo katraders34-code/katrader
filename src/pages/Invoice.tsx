@@ -1,19 +1,22 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Minus, Plus, Trash2, TriangleAlert, UserPlus, X } from 'lucide-react'
-import { addTxn, CASH_ID, db, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
+import { addTxn, CASH_ID, db, isOrder, lineCost, lineTotal, type Item, type Line, type Party } from '../db'
 import { AccountSelect, PartyForm } from '../forms'
 import { useT, type Key } from '../i18n'
 import { money, num, today } from '../lib'
 import { Badge, Btn, Card, Empty, Field, inputCls, PageHead, Picker } from '../ui'
 
-type BillType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return'
+type BillType = 'sale' | 'purchase' | 'sale_return' | 'purchase_return' | 'estimate' | 'sale_order' | 'purchase_order'
 const TEXT: Record<BillType, { title: Key; sub: Key; paid: Key; save: Key }> = {
   sale: { title: 'newSale', sub: 'saleSub', paid: 'received', save: 'saveSale' },
   purchase: { title: 'newPurchase', sub: 'purchaseSub', paid: 'paidNow', save: 'savePurchase' },
   sale_return: { title: 'sale_return', sub: 'saleReturnSub', paid: 'refundedNow', save: 'saveReturn' },
   purchase_return: { title: 'purchase_return', sub: 'purchaseReturnSub', paid: 'receivedBack', save: 'saveReturn' },
+  estimate: { title: 'estimate', sub: 'estimateSub', paid: 'received', save: 'save' },
+  sale_order: { title: 'sale_order', sub: 'saleOrderSub', paid: 'received', save: 'save' },
+  purchase_order: { title: 'purchase_order', sub: 'purchaseOrderSub', paid: 'paidNow', save: 'save' },
 }
 
 export default function Invoice({ type }: { type: BillType }) {
@@ -22,7 +25,10 @@ export default function Invoice({ type }: { type: BillType }) {
   const [params] = useSearchParams()
   const sale = type === 'sale'
   /** Customer wali side (sale, sale return): sale rate lagta hai */
-  const cust = type === 'sale' || type === 'sale_return'
+  const cust = type === 'sale' || type === 'sale_return' || type === 'estimate' || type === 'sale_order'
+  /** Estimate/order: paisa aur stock nahi hilta */
+  const order = isOrder(type)
+  const fromId = params.get('from') ?? ''
   /** Maal dukaan se bahar ja raha hai */
   const stockOut = type === 'sale' || type === 'purchase_return'
   /** Party ka lena barhta hai (+1) ya kam hota hai (-1) */
@@ -41,6 +47,17 @@ export default function Invoice({ type }: { type: BillType }) {
   const [addParty, setAddParty] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  // Estimate ya order se bill banana: party aur items pehle se bhar do
+  useEffect(() => {
+    if (!fromId) return
+    db.txns.get(fromId).then(src => {
+      if (!src) return
+      setPartyId(src.partyId ?? '')
+      setLines(src.lines ?? [])
+      setDiscount(src.discount ? String(src.discount) : '')
+    })
+  }, [fromId])
+
   const party = parties.find(p => p.id === partyId)
   const byId = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
   // Sale mein customers pehle, purchase mein suppliers pehle
@@ -52,7 +69,7 @@ export default function Invoice({ type }: { type: BillType }) {
   const sub = lineTotal(lines)
   const disc = Math.min(Number(discount) || 0, sub)
   const total = sub - disc
-  const paidAmt = Math.min(Number(paid) || 0, total)
+  const paidAmt = order ? 0 : Math.min(Number(paid) || 0, total)
   const due = total - paidAmt
   const newBalance = (party?.balance ?? 0) + balSign * due
   const profit = total - lineCost(lines)
@@ -72,6 +89,7 @@ export default function Invoice({ type }: { type: BillType }) {
       type, partyId, date, discount: disc, total, paid: paidAmt, accountId, note,
       lines: lines.filter(l => l.qty > 0).map(l => (cust ? l : { ...l, cost: l.rate })),
     })
+    if (fromId && !order) await db.txns.update(fromId, { converted: (await db.txns.get(id))?.no, updatedAt: Date.now() })
     nav(`/txn/${id}?new=1`)
   }
 
@@ -176,7 +194,7 @@ export default function Invoice({ type }: { type: BillType }) {
             </div>
           </div>
 
-          <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3">
+          {!order && <div className="mt-4 space-y-3 rounded-2xl bg-slate-50 p-3">
             <Field label={t(text.paid)}>
               <input className={inputCls + ' num text-base font-bold'} type="number" value={paid} onChange={e => setPaid(e.target.value)} placeholder="0" />
             </Field>
@@ -185,11 +203,12 @@ export default function Invoice({ type }: { type: BillType }) {
               <Btn variant={total > 0 && paidAmt === total ? 'primary' : 'ghost'} className="py-2" onClick={() => setPaid(String(total))}>{t('fullPaid')}</Btn>
             </div>
             {paidAmt > 0 && <Field label={t('account')}><AccountSelect value={accountId} onChange={setAccountId} /></Field>}
-          </div>
+          </div>}
 
           <div className="mt-4 space-y-1.5 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">{t('thisBillDue')}</span><span className="num font-semibold">{money(due)}</span></div>
-            {party && (
+            {!order && <div className="flex justify-between"><span className="text-slate-500">{t('thisBillDue')}</span><span className="num font-semibold">{money(due)}</span></div>}
+            {order && <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500">{t('orderNoEffect')}</p>}
+            {party && !order && (
               <div className="flex justify-between">
                 <span className="text-slate-500">{t('newBalance')}</span>
                 <span className={`num font-bold ${newBalance > 0 ? 'text-emerald-600' : newBalance < 0 ? 'text-rose-600' : ''}`}>

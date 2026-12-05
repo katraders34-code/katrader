@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeftRight, Banknote, Landmark, Pencil, Plus, Smartphone } from 'lucide-react'
+import { ArrowLeftRight, Banknote, Landmark, Pencil, Plus, ScrollText, Smartphone } from 'lucide-react'
 import { cashEffect, db, type Account } from '../db'
 import { AccountForm, TransferForm } from '../forms'
 import { txnTitle, useT } from '../i18n'
 import { fmtDate, money, today } from '../lib'
 import { Badge, Btn, Card, Chips, Empty, inputCls, PageHead } from '../ui'
 
-const ICON = { cash: Banknote, bank: Landmark, wallet: Smartphone }
+const ICON = { cash: Banknote, bank: Landmark, wallet: Smartphone, cheque: ScrollText }
 
 export default function Cash() {
   const t = useT()
